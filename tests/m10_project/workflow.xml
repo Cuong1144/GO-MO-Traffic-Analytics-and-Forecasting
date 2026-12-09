@@ -1,0 +1,80 @@
+<workflow-app name="gomo-m10-project-test" xmlns="uri:oozie:workflow:0.5">
+  <global>
+    <configuration>
+      <property><name>oozie.launcher.memory.mb</name><value>512</value></property>
+      <property><name>oozie.launcher.java.opts</name><value>-Xmx256m -XX:ActiveProcessorCount=2</value></property>
+      <property><name>oozie.launcher.max.attempts</name><value>1</value></property>
+    </configuration>
+  </global>
+  <start to="refresh-sensors"/>
+  <action name="refresh-sensors">
+    <sqoop xmlns="uri:oozie:sqoop-action:1.0">
+      <resource-manager>${resourceManager}</resource-manager><name-node>${nameNode}</name-node>
+      <arg>import</arg>
+      <arg>-Dyarn.app.mapreduce.am.resource.mb=512</arg>
+      <arg>-Dyarn.app.mapreduce.am.command-opts=-Xmx320m</arg>
+      <arg>-Dmapreduce.map.memory.mb=512</arg>
+      <arg>-Dmapreduce.map.java.opts=-Xmx320m</arg>
+      <arg>--connect</arg>
+      <arg>jdbc:mysql://127.0.0.1:13306/gomo_sensors?sslMode=DISABLED&amp;allowPublicKeyRetrieval=true</arg>
+      <arg>--username</arg><arg>gomo_sqoop</arg>
+      <arg>--password-file</arg><arg>file:///var/lib/gomo/mysql-sqoop.password</arg>
+      <arg>--driver</arg><arg>com.mysql.cj.jdbc.Driver</arg>
+      <arg>--table</arg><arg>traffic_sensors</arg>
+      <arg>--where</arg><arg>snapshot_id='${snapshot}'</arg>
+      <arg>--columns</arg><arg>id,element_type,district,internal_code,name,utm_x,utm_y,longitude,latitude,lanes,max_speed,osm_name</arg>
+      <arg>--target-dir</arg><arg>${nameNode}${testRoot}/raw/sensors/snapshot_id=${snapshot}</arg>
+      <arg>--num-mappers</arg><arg>1</arg><arg>--as-textfile</arg>
+      <arg>--fields-terminated-by</arg><arg>,</arg>
+      <arg>--optionally-enclosed-by</arg><arg>"</arg><arg>--escaped-by</arg><arg>\\</arg>
+      <arg>--null-string</arg><arg></arg><arg>--null-non-string</arg><arg></arg>
+    </sqoop>
+    <ok to="plan-clean"/><error to="failed"/>
+  </action>
+  <action name="plan-clean">
+    <shell xmlns="uri:oozie:shell-action:1.0">
+      <resource-manager>${resourceManager}</resource-manager><name-node>${nameNode}</name-node>
+      <exec>/bin/bash</exec>
+      <argument>step.sh</argument><argument>plan-clean</argument>
+      <argument>${testRoot}</argument><argument>${wf:id()}</argument>
+      <file>${app}/step.sh#step.sh</file><archive>${app}/pipeline.tar.gz#pipeline</archive>
+    </shell>
+    <ok to="clean-traffic"/><error to="failed"/>
+  </action>
+  <action name="clean-traffic">
+    <hive2 xmlns="uri:oozie:hive2-action:1.0">
+      <resource-manager>${resourceManager}</resource-manager><name-node>${nameNode}</name-node>
+      <jdbc-url>jdbc:hive2://127.0.0.1:10000/default;user=gomo</jdbc-url>
+      <script>${nameNode}${testRoot}/clean.hql</script>
+    </hive2>
+    <ok to="verify-clean"/><error to="failed"/>
+  </action>
+  <action name="verify-clean">
+    <shell xmlns="uri:oozie:shell-action:1.0">
+      <resource-manager>${resourceManager}</resource-manager><name-node>${nameNode}</name-node>
+      <exec>/bin/bash</exec>
+      <argument>step.sh</argument><argument>verify-clean</argument>
+      <argument>${testRoot}</argument><argument>${wf:id()}</argument>
+      <file>${app}/step.sh#step.sh</file><archive>${app}/pipeline.tar.gz#pipeline</archive>
+    </shell>
+    <ok to="forecast"/><error to="failed"/>
+  </action>
+  <action name="forecast">
+    <shell xmlns="uri:oozie:shell-action:1.0">
+      <resource-manager>${resourceManager}</resource-manager><name-node>${nameNode}</name-node>
+      <configuration>
+        <property><name>oozie.launcher.memory.mb</name><value>1024</value></property>
+      </configuration>
+      <exec>/bin/bash</exec>
+      <argument>step.sh</argument><argument>forecast</argument>
+      <argument>${testRoot}</argument><argument>${wf:id()}</argument>
+      <file>${app}/step.sh#step.sh</file><file>${app}/best_model.pt#best_model.pt</file>
+      <archive>${app}/pipeline.tar.gz#pipeline</archive>
+    </shell>
+    <ok to="done"/><error to="failed"/>
+  </action>
+  <kill name="failed">
+    <message>${wf:lastErrorNode()}: ${wf:errorMessage(wf:lastErrorNode())}</message>
+  </kill>
+  <end name="done"/>
+</workflow-app>

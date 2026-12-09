@@ -1,0 +1,56 @@
+<workflow-app name="gomo-recovery" xmlns="uri:oozie:workflow:0.5">
+  <global>
+    <configuration>
+      <property><name>oozie.launcher.memory.mb</name><value>512</value></property>
+      <property><name>oozie.launcher.java.opts</name><value>-Xmx330m -XX:ActiveProcessorCount=2</value></property>
+      <property><name>oozie.launcher.max.attempts</name><value>1</value></property>
+    </configuration>
+  </global>
+  <start to="prepare-recovery"/>
+  <action name="prepare-recovery">
+    <shell xmlns="uri:oozie:shell-action:1.0">
+      <resource-manager>${resourceManager}</resource-manager><name-node>${nameNode}</name-node>
+      <exec>/bin/bash</exec><argument>step.sh</argument><argument>recovery-child</argument>
+      <argument>prepare</argument><argument>${parentRunId}</argument><argument>${failure}</argument>
+      <file>${app}/step.sh#step.sh</file><archive>${app}/pipeline.tar.gz#pipeline</archive>
+      <capture-output/>
+    </shell>
+    <ok to="check-grid"/><error to="failed"/>
+  </action>
+  <decision name="check-grid">
+    <switch>
+      <case to="prepare-grid">${wf:actionData('prepare-recovery')['runGrid'] eq 'true'}</case>
+      <default to="infer"/>
+    </switch>
+  </decision>
+  <action name="prepare-grid">
+    <hive2 xmlns="uri:oozie:hive2-action:1.0">
+      <resource-manager>${resourceManager}</resource-manager><name-node>${nameNode}</name-node>
+      <jdbc-url>jdbc:hive2://127.0.0.1:10000/default;user=gomo</jdbc-url>
+      <script>${nameNode}/gomo/oozie/m07/runs/${parentRunId}/recovery-grid.hql</script>
+    </hive2>
+    <ok to="infer"/><error to="failed"/>
+  </action>
+  <action name="infer">
+    <shell xmlns="uri:oozie:shell-action:1.0">
+      <resource-manager>${resourceManager}</resource-manager><name-node>${nameNode}</name-node>
+      <exec>/bin/bash</exec><argument>step.sh</argument><argument>recovery-child</argument>
+      <argument>infer</argument><argument>${parentRunId}</argument><argument>${failure}</argument>
+      <file>${app}/step.sh#step.sh</file><archive>${app}/pipeline.tar.gz#pipeline</archive>
+    </shell>
+    <ok to="verify-and-publish"/><error to="failed"/>
+  </action>
+  <action name="verify-and-publish">
+    <shell xmlns="uri:oozie:shell-action:1.0">
+      <resource-manager>${resourceManager}</resource-manager><name-node>${nameNode}</name-node>
+      <exec>/bin/bash</exec><argument>step.sh</argument><argument>recovery-child</argument>
+      <argument>publish</argument><argument>${parentRunId}</argument><argument>${failure}</argument>
+      <file>${app}/step.sh#step.sh</file><archive>${app}/pipeline.tar.gz#pipeline</archive>
+    </shell>
+    <ok to="done"/><error to="failed"/>
+  </action>
+  <kill name="failed">
+    <message>M09 ${parentRunId}: ${wf:lastErrorNode()} [${wf:errorCode(wf:lastErrorNode())}] ${wf:errorMessage(wf:lastErrorNode())}</message>
+  </kill>
+  <end name="done"/>
+</workflow-app>

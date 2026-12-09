@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pipeline dữ liệu GO-MO</title>
+  <style>
+    :root { color-scheme: light; background: #f7f9fb; }
+    body { margin: 0; }
+    main { max-width: 1680px; margin-inline: auto; }
+    figure { margin: 0; overflow-x: auto; }
+    svg { display: block; width: 100%; min-width: 1680px; height: auto; font-family: "Segoe UI", Arial, sans-serif; }
+    .heading { font-size: 52px; font-weight: 700; letter-spacing: -1.6px; fill: #172837; }
+    .section { font-size: 14px; font-weight: 700; letter-spacing: 1.2px; fill: #455b70; }
+    .section-rule { stroke: #cbd7e1; stroke-width: 1; }
+    .name { font-size: 18px; font-weight: 650; fill: #172837; }
+    .secondary { font-size: 15px; fill: #40586b; }
+    .storage-name { font-size: 14px; font-weight: 700; letter-spacing: 1.1px; fill: #3e617d; }
+    .source-name { font-size: 27px; font-weight: 700; fill: #fff; }
+    .source .secondary { fill: #e0edf7; }
+    .node text { text-anchor: middle; }
+    .node rect { stroke-width: 1.4; }
+    .source rect { fill: #233c52; stroke: #233c52; }
+    .file rect { fill: #f7f9fb; stroke: #93a9bb; }
+    .process rect { fill: #fff; stroke: #a1b4c3; }
+    .store rect { fill: #e9f1f7; stroke: #8ca7bc; }
+    .join rect { fill: #f9ece5; stroke: #ad582e; }
+    .data { fill: none; stroke: #47637c; stroke-width: 2.1; }
+    .control { fill: none; stroke: #a5522b; stroke-width: 2; stroke-dasharray: 7 6; }
+    .control-band { fill: #f9eee8; stroke: #d1a890; stroke-width: 1.25; }
+    .control-title { font-size: 24px; font-weight: 700; fill: #73371f; }
+    .target { font-size: 17px; font-weight: 650; fill: #73371f; }
+    .condition { font-size: 15px; fill: #714d3a; }
+    .legend { font-size: 16px; fill: #40586b; }
+    @media print {
+      @page { size: landscape; margin: 8mm; }
+      figure { overflow: visible; }
+      svg { min-width: 0; width: 100%; print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <figure>
+    <svg xmlns="http://www.w3.org/2000/svg" width="1680" height="640" viewBox="0 0 1680 640" role="img" aria-labelledby="pipeline-go-mo-title pipeline-go-mo-desc">
+      <title id="pipeline-go-mo-title">Pipeline dữ liệu GO-MO</title>
+      <desc id="pipeline-go-mo-desc">GO-MO từ Hugging Face tách thành Traffic CSV qua Python và Flume tiếp nhận liên tục, cùng Sensors CSV qua MySQL và Sqoop, sau đó hai vùng HDFS Raw được hợp nhất bằng Hive để tạo HDFS Clean cho Hive và Pig phân tích vào HDFS Results, với Apache Oozie kích hoạt Sqoop khi cần nhập danh mục, Hive Cleaning + JOIN khi đầu vào sẵn sàng và hai tác vụ phân tích sau khi làm sạch.</desc>
+      <defs>
+        <marker id="pipeline-go-mo-arrow-data" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" refX="8.5" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#47637c"/></marker>
+        <marker id="pipeline-go-mo-arrow-control" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" refX="8.5" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#a5522b"/></marker>
+      </defs>
+      <rect width="1680" height="640" fill="#f7f9fb"/>
+      <text x="44" y="86" class="heading">Pipeline dữ liệu GO-MO</text>
+
+      <g aria-hidden="true">
+        <text x="44" y="169" class="section">NGUỒN</text>
+        <path d="M44 182 H176" class="section-rule"/>
+        <text x="216" y="169" class="section">TIẾP NHẬN</text>
+        <path d="M216 182 H716" class="section-rule"/>
+        <text x="756" y="169" class="section">LƯU TRỮ VÀ LÀM SẠCH</text>
+        <path d="M756 182 H1260" class="section-rule"/>
+        <text x="1312" y="169" class="section">PHÂN TÍCH VÀ KẾT QUẢ</text>
+        <path d="M1312 182 H1628" class="section-rule"/>
+      </g>
+
+      <rect x="44" y="506" width="1620" height="88" rx="8" class="control-band"/>
+
+      <g class="data" marker-end="url(#pipeline-go-mo-arrow-data)">
+        <path data-from="source" data-to="traffic-csv" d="M176 306 H188 Q196 306 196 298 V250 Q196 242 204 242 H216"/>
+        <path data-from="source" data-to="sensors-csv" d="M176 338 H188 Q196 338 196 346 V394 Q196 402 204 402 H216"/>
+        <path data-from="traffic-csv" data-to="generator" d="M344 242 H384"/>
+        <path data-from="generator" data-to="flume" d="M532 242 H572"/>
+        <path data-from="flume" data-to="raw-traffic" d="M716 242 H756"/>
+        <path data-from="sensors-csv" data-to="mysql" d="M344 402 H384"/>
+        <path data-from="mysql" data-to="sqoop" d="M532 402 H572"/>
+        <path data-from="sqoop" data-to="raw-sensors" d="M716 402 H756"/>
+        <path data-from="raw-traffic" data-to="cleaning" d="M904 242 H920 Q928 242 928 250 V298 Q928 306 936 306 H952"/>
+        <path data-from="raw-sensors" data-to="cleaning" d="M904 402 H920 Q928 402 928 394 V346 Q928 338 936 338 H952"/>
+        <path data-from="cleaning" data-to="clean" d="M1096 322 H1136"/>
+        <path data-from="clean" data-to="hive-analytics" d="M1260 306 H1278 Q1286 306 1286 298 V250 Q1286 242 1294 242 H1312"/>
+        <path data-from="clean" data-to="pig-analytics" d="M1260 338 H1278 Q1286 338 1286 346 V394 Q1286 402 1294 402 H1312"/>
+        <path data-from="hive-analytics" data-to="results" d="M1452 250 H1470 Q1478 250 1478 258 V298 Q1478 306 1486 306 H1508"/>
+        <path data-from="pig-analytics" data-to="results" d="M1452 402 H1470 Q1478 402 1478 394 V346 Q1478 338 1486 338 H1508"/>
+      </g>
+      <g class="control" marker-end="url(#pipeline-go-mo-arrow-control)">
+        <path data-from="oozie" data-to="sqoop" d="M644 506 V434"/>
+        <path data-from="oozie" data-to="cleaning" d="M1024 506 V358"/>
+        <path data-from="oozie" data-to="pig-analytics" d="M1382 506 V434"/>
+        <path data-from="oozie" data-to="hive-analytics" d="M1648 506 V234 Q1648 226 1640 226 H1452"/>
+      </g>
+
+      <g class="node source" data-node-id="source">
+        <rect x="44" y="286" width="132" height="72" rx="8"/>
+        <text x="110" y="316" class="secondary">Hugging Face</text>
+        <text x="110" y="339" class="source-name">GO-MO</text>
+      </g>
+      <g class="node file" data-node-id="traffic-csv">
+        <rect x="216" y="210" width="128" height="64" rx="8"/>
+        <text x="280" y="248" class="name">Traffic CSV</text>
+      </g>
+      <g class="node file" data-node-id="sensors-csv">
+        <rect x="216" y="370" width="128" height="64" rx="8"/>
+        <text x="280" y="408" class="name">Sensors CSV</text>
+      </g>
+      <g class="node process" data-node-id="generator">
+        <rect x="384" y="210" width="148" height="64" rx="8"/>
+        <text x="458" y="236" class="name">Python Data</text>
+        <text x="458" y="259" class="name">Generator</text>
+      </g>
+      <g class="node store" data-node-id="mysql">
+        <rect x="384" y="370" width="148" height="64" rx="8"/>
+        <text x="458" y="408" class="name">MySQL</text>
+      </g>
+      <g class="node process" data-node-id="flume">
+        <rect x="572" y="210" width="144" height="64" rx="8"/>
+        <text x="644" y="236" class="name">Flume SpoolDir</text>
+        <text x="644" y="259" class="secondary">Tiếp nhận liên tục</text>
+      </g>
+      <g class="node process" data-node-id="sqoop">
+        <rect x="572" y="370" width="144" height="64" rx="8"/>
+        <text x="644" y="408" class="name">Sqoop Import</text>
+      </g>
+      <g class="node store" data-node-id="raw-traffic">
+        <rect x="756" y="210" width="148" height="64" rx="8"/>
+        <text x="830" y="236" class="storage-name">HDFS</text>
+        <text x="830" y="259" class="name">Raw Traffic</text>
+      </g>
+      <g class="node store" data-node-id="raw-sensors">
+        <rect x="756" y="370" width="148" height="64" rx="8"/>
+        <text x="830" y="396" class="storage-name">HDFS</text>
+        <text x="830" y="419" class="name">Raw Sensors</text>
+      </g>
+      <g class="node join" data-node-id="cleaning">
+        <rect x="952" y="286" width="144" height="72" rx="8"/>
+        <text x="1024" y="316" class="name">Hive Cleaning</text>
+        <text x="1024" y="339" class="name">+ JOIN</text>
+      </g>
+      <g class="node store" data-node-id="clean">
+        <rect x="1136" y="286" width="124" height="72" rx="8"/>
+        <text x="1198" y="316" class="storage-name">HDFS</text>
+        <text x="1198" y="339" class="name">Clean</text>
+      </g>
+      <g class="node process" data-node-id="hive-analytics">
+        <rect x="1312" y="210" width="140" height="64" rx="8"/>
+        <text x="1382" y="248" class="name">Hive Analytics</text>
+      </g>
+      <g class="node process" data-node-id="pig-analytics">
+        <rect x="1312" y="370" width="140" height="64" rx="8"/>
+        <text x="1382" y="408" class="name">Pig Analytics</text>
+      </g>
+      <g class="node store" data-node-id="results">
+        <rect x="1508" y="286" width="120" height="72" rx="8"/>
+        <text x="1568" y="316" class="storage-name">HDFS</text>
+        <text x="1568" y="339" class="name">Results</text>
+      </g>
+
+      <g data-node-id="oozie">
+        <text x="68" y="543" class="control-title">Apache Oozie</text>
+        <text x="68" y="567" class="condition">Kích hoạt tác vụ định kỳ</text>
+
+        <text x="644" y="541" text-anchor="middle" class="target">Sqoop Import</text>
+        <text x="644" y="565" text-anchor="middle" class="condition">Khi cần nhập danh mục</text>
+
+        <text x="1024" y="541" text-anchor="middle" class="target">Hive Cleaning + JOIN</text>
+        <text x="1024" y="565" text-anchor="middle" class="condition">Khi đầu vào sẵn sàng</text>
+
+        <text x="1382" y="541" text-anchor="middle" class="target">Pig Analytics</text>
+        <text x="1382" y="565" text-anchor="middle" class="condition">Sau khi làm sạch</text>
+
+        <text x="1648" y="541" text-anchor="end" class="target">Hive Analytics</text>
+        <text x="1648" y="565" text-anchor="end" class="condition">Sau khi làm sạch</text>
+      </g>
+
+      <g aria-label="Chú giải">
+        <path d="M1216 69 H1262" class="data" marker-end="url(#pipeline-go-mo-arrow-data)"/>
+        <text x="1276" y="75" class="legend">Luồng dữ liệu</text>
+        <path d="M1436 69 H1482" class="control" marker-end="url(#pipeline-go-mo-arrow-control)"/>
+        <text x="1496" y="75" class="legend">Kích hoạt tác vụ</text>
+      </g>
+    </svg>
+  </figure>
+</main>
+</body>
+</html>

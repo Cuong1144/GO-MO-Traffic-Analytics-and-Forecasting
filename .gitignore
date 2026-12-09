@@ -1,0 +1,46 @@
+/data/
+/output/
+/M08/outputs/
+/M07/killed-actions.json
+/M07/succeeded-actions.json
+
+# Runtime files and test evidence
+**/runtime/*
+!/M09/runtime/go-mo-model/
+/M09/runtime/go-mo-model/*
+!/M09/runtime/go-mo-model/checkpoint.pt
+!/M09/runtime/go-mo-model/evaluation.json
+!/M09/runtime/go-mo-model/manifest.json
+!/M09/runtime/go-mo-model/scaler.json
+*.log
+*.sqlite*
+*.tmp
+__pycache__/
+.ipynb_checkpoints/
+.pytest_cache/
+.venv*/
+venv/
+
+# Coursework and local exports
+*.doc
+*.docx
+*.pdf
+*.ppt
+*.pptx
+*.xls
+*.xlsx
+*.zip
+*.7z
+~$*
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.password
+*.pem
+*.key
+*.p12
+*.pfx
+.DS_Store
+Thumbs.db

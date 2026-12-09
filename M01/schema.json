@@ -1,0 +1,140 @@
+{
+  "encoding": "UTF-8",
+  "delimiter": ",",
+  "quote": "\"",
+  "header": true,
+  "null_token": "",
+  "join": "traffic.sensor_id = sensors.id",
+  "traffic": {
+    "key": [
+      "sensor_id",
+      "entry_date"
+    ],
+    "time_format": "yyyy-MM-dd HH:mm:ss",
+    "timezone": "Europe/Madrid",
+    "interval_minutes": 15,
+    "columns": [
+      {
+        "name": "sensor_id",
+        "type": "INT",
+        "nullable": false,
+        "description": "Mã cảm biến"
+      },
+      {
+        "name": "entry_date",
+        "type": "TIMESTAMP",
+        "nullable": false,
+        "description": "Thời điểm đo theo giờ Madrid"
+      },
+      {
+        "name": "traffic_intensity",
+        "type": "INT",
+        "nullable": true,
+        "description": "Lưu lượng quy đổi (xe/giờ)"
+      },
+      {
+        "name": "sensor_occupancy",
+        "type": "INT",
+        "nullable": true,
+        "description": "Tỷ lệ thời gian cảm biến bị chiếm dụng (%)"
+      },
+      {
+        "name": "avg_speed",
+        "type": "INT",
+        "nullable": true,
+        "description": "Tốc độ trung bình trong 15 phút (km/h theo đặc tả trường vmed của Madrid)"
+      },
+      {
+        "name": "read_error",
+        "type": "STRING",
+        "nullable": true,
+        "description": "Cờ chất lượng nguồn"
+      },
+      {
+        "name": "is_interpolated",
+        "type": "STRING",
+        "nullable": false,
+        "description": "Cờ nội suy theo thứ tự lưu lượng, độ chiếm dụng, tốc độ"
+      }
+    ]
+  },
+  "sensors": {
+    "key": [
+      "id"
+    ],
+    "columns": [
+      {
+        "name": "id",
+        "type": "INT",
+        "nullable": false,
+        "description": "Mã cảm biến"
+      },
+      {
+        "name": "element_type",
+        "type": "STRING",
+        "nullable": false,
+        "description": "Nhóm cảm biến"
+      },
+      {
+        "name": "district",
+        "type": "INT",
+        "nullable": true,
+        "description": "Mã quận Madrid"
+      },
+      {
+        "name": "internal_code",
+        "type": "STRING",
+        "nullable": false,
+        "description": "Mã nội bộ có thể chứa chữ và số 0 đầu"
+      },
+      {
+        "name": "name",
+        "type": "STRING",
+        "nullable": true,
+        "description": "Tên hoặc mô tả điểm đo"
+      },
+      {
+        "name": "utm_x",
+        "type": "DOUBLE",
+        "nullable": false,
+        "description": "Tọa độ Đông UTM 30N (m)"
+      },
+      {
+        "name": "utm_y",
+        "type": "DOUBLE",
+        "nullable": false,
+        "description": "Tọa độ Bắc UTM 30N (m)"
+      },
+      {
+        "name": "longitude",
+        "type": "DOUBLE",
+        "nullable": true,
+        "description": "Kinh độ WGS84 (độ)"
+      },
+      {
+        "name": "latitude",
+        "type": "DOUBLE",
+        "nullable": true,
+        "description": "Vĩ độ WGS84 (độ)"
+      },
+      {
+        "name": "lanes",
+        "type": "INT",
+        "nullable": true,
+        "description": "Số làn đường"
+      },
+      {
+        "name": "max_speed",
+        "type": "INT",
+        "nullable": true,
+        "description": "Giới hạn tốc độ (quy ước km/h)"
+      },
+      {
+        "name": "osm_name",
+        "type": "STRING",
+        "nullable": true,
+        "description": "Tên đường OpenStreetMap"
+      }
+    ]
+  }
+}

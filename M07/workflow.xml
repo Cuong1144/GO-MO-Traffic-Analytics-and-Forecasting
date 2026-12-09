@@ -1,0 +1,201 @@
+<workflow-app name="gomo-traffic" xmlns="uri:oozie:workflow:0.5">
+  <global>
+    <configuration>
+      <property><name>oozie.launcher.memory.mb</name><value>512</value></property>
+      <property><name>oozie.launcher.java.opts</name><value>-Xmx330m -XX:ActiveProcessorCount=2</value></property>
+      <property><name>oozie.launcher.max.attempts</name><value>1</value></property>
+    </configuration>
+  </global>
+  <start to="select-input-mode"/>
+  <decision name="select-input-mode">
+    <switch>
+      <case to="verify-replay">${analyticsRequest ne 'none'}</case>
+      <default to="prepare-window"/>
+    </switch>
+  </decision>
+  <action name="prepare-window">
+    <shell xmlns="uri:oozie:shell-action:1.0">
+      <resource-manager>${resourceManager}</resource-manager><name-node>${nameNode}</name-node>
+      <exec>/bin/bash</exec>
+      <argument>step.sh</argument><argument>prepare</argument><argument>${wf:id()}</argument>
+      <argument>${window}</argument><argument>${snapshot}</argument>
+      <argument>${refresh}</argument><argument>${force}</argument>
+      <argument>${sensorMetadata}</argument>
+      <argument>coordinated</argument>
+      <argument>${recoveryEnabled}</argument><argument>${recoveryModel}</argument>
+      <argument>${recoveryTimeout}</argument><argument>${recoveryCutoff}</argument>
+      <argument>${app}</argument><argument>${failure}</argument>
+      <file>${app}/step.sh#step.sh</file><archive>${app}/pipeline.tar.gz#pipeline</archive>
+      <capture-output/>
+    </shell>
+    <ok to="window-ready"/><error to="failed"/>
+  </action>
+  <decision name="window-ready">
+    <switch>
+      <case to="done">${wf:actionData('prepare-window')['skip'] eq 'true'}</case>
+      <case to="refresh-sensors">${wf:actionData('prepare-window')['refresh'] eq 'true'}</case>
+      <default to="plan-clean"/>
+    </switch>
+  </decision>
+  <action name="refresh-sensors">
+    <sqoop xmlns="uri:oozie:sqoop-action:1.0">
+      <resource-manager>${resourceManager}</resource-manager><name-node>${nameNode}</name-node>
+      <arg>import</arg><arg>--connect</arg>
+      <arg>jdbc:mysql://127.0.0.1:13306/gomo_sensors?sslMode=DISABLED&amp;allowPublicKeyRetrieval=true</arg>
+      <arg>--username</arg><arg>gomo_sqoop</arg>
+      <arg>--password-file</arg><arg>file:///var/lib/gomo/mysql-sqoop.password</arg>
+      <arg>--driver</arg><arg>com.mysql.cj.jdbc.Driver</arg>
+      <arg>--table</arg><arg>traffic_sensors</arg>
+      <arg>--where</arg><arg>snapshot_id='${snapshot}'</arg>
+      <arg>--columns</arg><arg>id,element_type,district,internal_code,name,utm_x,utm_y,longitude,latitude,lanes,max_speed,osm_name</arg>
+      <arg>--target-dir</arg><arg>${nameNode}/gomo/oozie/m07/runs/${wf:id()}/sensors</arg>
+      <arg>--num-mappers</arg><arg>1</arg><arg>--as-textfile</arg>
+      <arg>--fields-terminated-by</arg><arg>,</arg>
+      <arg>--optionally-enclosed-by</arg><arg>"</arg><arg>--escaped-by</arg><arg>\\</arg>
+      <arg>--null-string</arg><arg></arg><arg>--null-non-string</arg><arg></arg>
+    </sqoop>
+    <ok to="plan-clean"/><error to="failed"/>
+  </action>
+  <action name="plan-clean">
+    <shell xmlns="uri:oozie:shell-action:1.0">
+      <resource-manager>${resourceManager}</resource-manager><name-node>${nameNode}</name-node>
+      <exec>/bin/bash</exec><argument>step.sh</argument><argument>clean-plan</argument><argument>${wf:id()}</argument>
+      <file>${app}/step.sh#step.sh</file><archive>${app}/pipeline.tar.gz#pipeline</archive>
+    </shell>
+    <ok to="clean-traffic"/><error to="failed"/>
+  </action>
+  <action name="clean-traffic">
+    <hive2 xmlns="uri:oozie:hive2-action:1.0">
+      <resource-manager>${resourceManager}</resource-manager><name-node>${nameNode}</name-node>
+      <jdbc-url>jdbc:hive2://127.0.0.1:10000/default;user=gomo</jdbc-url>
+      <script>${nameNode}/gomo/oozie/m07/runs/${wf:id()}/clean.hql</script>
+    </hive2>
+    <ok to="verify-clean"/><error to="failed"/>
+  </action>
+  <action name="verify-clean">
+    <shell xmlns="uri:oozie:shell-action:1.0">
+      <resource-manager>${resourceManager}</resource-manager><name-node>${nameNode}</name-node>
+      <exec>/bin/bash</exec><argument>step.sh</argument><argument>verify-clean</argument>
+      <argument>${wf:id()}</argument><argument>${failure}</argument>
+      <file>${app}/step.sh#step.sh</file><archive>${app}/pipeline.tar.gz#pipeline</archive>
+      <capture-output/>
+    </shell>
+    <ok to="choose-recovery"/><error to="failed"/>
+  </action>
+  <decision name="choose-recovery">
+    <switch>
+      <case to="recover">${wf:actionData('verify-clean')['runRecovery'] eq 'true'}</case>
+      <case to="plan-analytics">${not empty wf:actionData('verify-clean')['cleanVersion']}</case>
+      <default to="failed"/>
+    </switch>
+  </decision>
+  <action name="verify-replay">
+    <shell xmlns="uri:oozie:shell-action:1.0">
+      <resource-manager>${resourceManager}</resource-manager><name-node>${nameNode}</name-node>
+      <exec>/bin/bash</exec><argument>step.sh</argument><argument>verify-replay</argument>
+      <argument>${wf:id()}</argument><argument>${analyticsRequest}</argument>
+      <argument>${recoveryEnabled}</argument><argument>${recoveryModel}</argument>
+      <argument>${recoveryTimeout}</argument><argument>${recoveryCutoff}</argument>
+      <argument>${app}</argument>
+      <file>${app}/step.sh#step.sh</file><archive>${app}/pipeline.tar.gz#pipeline</archive>
+      <capture-output/>
+    </shell>
+    <ok to="choose-replay-recovery"/><error to="failed"/>
+  </action>
+  <decision name="choose-replay-recovery">
+    <switch>
+      <case to="recover">${wf:actionData('verify-replay')['runRecovery'] eq 'true'}</case>
+      <default to="plan-analytics"/>
+    </switch>
+  </decision>
+  <action name="recover">
+    <sub-workflow>
+      <app-path>${app}/recovery.xml</app-path>
+      <propagate-configuration/>
+      <configuration>
+        <property><name>parentRunId</name><value>${wf:id()}</value></property>
+      </configuration>
+    </sub-workflow>
+    <ok to="accept-recovery"/><error to="record-recovery-error"/>
+  </action>
+  <action name="accept-recovery">
+    <shell xmlns="uri:oozie:shell-action:1.0">
+      <resource-manager>${resourceManager}</resource-manager><name-node>${nameNode}</name-node>
+      <exec>/bin/bash</exec><argument>step.sh</argument><argument>accept-recovery</argument>
+      <argument>${wf:id()}</argument><argument>ok</argument>
+      <file>${app}/step.sh#step.sh</file><archive>${app}/pipeline.tar.gz#pipeline</archive>
+    </shell>
+    <ok to="plan-analytics"/><error to="failed"/>
+  </action>
+  <action name="record-recovery-error">
+    <shell xmlns="uri:oozie:shell-action:1.0">
+      <resource-manager>${resourceManager}</resource-manager><name-node>${nameNode}</name-node>
+      <exec>/bin/bash</exec><argument>step.sh</argument><argument>accept-recovery</argument>
+      <argument>${wf:id()}</argument><argument>error</argument>
+      <file>${app}/step.sh#step.sh</file><archive>${app}/pipeline.tar.gz#pipeline</archive>
+    </shell>
+    <ok to="plan-analytics"/><error to="failed"/>
+  </action>
+  <action name="plan-analytics">
+    <shell xmlns="uri:oozie:shell-action:1.0">
+      <resource-manager>${resourceManager}</resource-manager><name-node>${nameNode}</name-node>
+      <exec>/bin/bash</exec><argument>step.sh</argument><argument>plan-shared-analytics</argument>
+      <argument>${wf:id()}</argument><argument>${failure}</argument>
+      <file>${app}/step.sh#step.sh</file><archive>${app}/pipeline.tar.gz#pipeline</archive>
+      <capture-output/>
+    </shell>
+    <ok to="analytics-fork"/><error to="failed"/>
+  </action>
+  <fork name="analytics-fork">
+    <path start="hive-analytics"/><path start="pig-analytics"/>
+  </fork>
+  <action name="hive-analytics">
+    <hive2 xmlns="uri:oozie:hive2-action:1.0">
+      <resource-manager>${resourceManager}</resource-manager><name-node>${nameNode}</name-node>
+      <jdbc-url>jdbc:hive2://127.0.0.1:10000/default;user=gomo</jdbc-url>
+      <script>${nameNode}/gomo/oozie/m07/runs/${wf:id()}/hive.hql</script>
+    </hive2>
+    <ok to="analytics-join"/><error to="failed"/>
+  </action>
+  <action name="pig-analytics">
+    <pig>
+      <job-tracker>${resourceManager}</job-tracker><name-node>${nameNode}</name-node>
+      <configuration>
+        <property><name>exectype</name><value>tez</value></property>
+      </configuration>
+      <script>shared.pig</script>
+      <param>input=${wf:actionData('plan-analytics')['pigInput']}</param>
+      <param>manifest=${wf:actionData('plan-analytics')['analyticsManifest']}</param>
+      <param>manifest_version=${wf:actionData('plan-analytics')['analyticsVersion']}</param>
+      <param>output=${nameNode}/gomo/oozie/m07/runs/${wf:id()}/pig</param>
+      <param>udf_jar=m06-pig.jar</param>
+      <file>${app}/m06-pig.jar#m06-pig.jar</file>
+      <file>${app}/tez-site.xml#tez-site.xml</file>
+    </pig>
+    <ok to="analytics-join"/><error to="failed"/>
+  </action>
+  <join name="analytics-join" to="verify-and-archive"/>
+  <action name="verify-and-archive">
+    <shell xmlns="uri:oozie:shell-action:1.0">
+      <resource-manager>${resourceManager}</resource-manager><name-node>${nameNode}</name-node>
+      <exec>/bin/bash</exec><argument>step.sh</argument><argument>archive-shared-analytics</argument><argument>${wf:id()}</argument>
+      <argument>${wf:actionData('plan-analytics')['analyticsVersion']}</argument>
+      <argument>${failure}</argument>
+      <file>${app}/step.sh#step.sh</file><archive>${app}/pipeline.tar.gz#pipeline</archive>
+    </shell>
+    <ok to="done"/><error to="recover-publication"/>
+  </action>
+  <action name="recover-publication">
+    <shell xmlns="uri:oozie:shell-action:1.0">
+      <resource-manager>${resourceManager}</resource-manager><name-node>${nameNode}</name-node>
+      <exec>/bin/bash</exec><argument>step.sh</argument><argument>archive-shared-analytics</argument><argument>${wf:id()}</argument>
+      <argument>${wf:actionData('plan-analytics')['analyticsVersion']}</argument>
+      <file>${app}/step.sh#step.sh</file><archive>${app}/pipeline.tar.gz#pipeline</archive>
+    </shell>
+    <ok to="done"/><error to="failed"/>
+  </action>
+  <kill name="failed">
+    <message>GO-MO ${wf:id()}: ${wf:lastErrorNode()} [${wf:errorCode(wf:lastErrorNode())}] ${wf:errorMessage(wf:lastErrorNode())}</message>
+  </kill>
+  <end name="done"/>
+</workflow-app>

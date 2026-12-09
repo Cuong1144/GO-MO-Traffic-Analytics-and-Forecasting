@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kết nối mô hình dự báo GO-MO</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      color: #edf2f7;
+      background: #18191e;
+      font-family: "Segoe UI", Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { width: min(100%, 1008px); margin-inline: auto; padding: 16px; }
+    figure { margin: 0; overflow-x: auto; }
+    svg { display: block; width: 100%; min-width: 960px; height: auto; }
+    text { fill: #edf2f7; }
+    .title { font-size: 35px; font-weight: 700; letter-spacing: -0.6px; }
+    .name { font-size: 23px; font-weight: 650; }
+    .tag { font-size: 13px; font-weight: 700; letter-spacing: 1.1px; fill: #b0c0d2; }
+    .detail { font-size: 16px; fill: #d1d8e3; }
+    .tech { font: 15px Consolas, monospace; fill: #d5dbea; }
+    .purple { fill: #e0cef9; }
+    .blue { fill: #badcf6; }
+    .route { fill: none; stroke: #a1a8b5; stroke-width: 1.6; }
+    .forecast-route { stroke: #bfade6; }
+    .trigger { stroke-dasharray: 5 4; }
+
+    @media print {
+      main { width: 100%; padding: 0; }
+      figure { overflow: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <figure>
+      <svg viewBox="0 0 960 704" xmlns="http://www.w3.org/2000/svg" role="img"
+           aria-labelledby="pipeline-go-mo-forecast-title pipeline-go-mo-forecast-desc">
+        <title id="pipeline-go-mo-forecast-title">Kết nối mô hình dự báo GO-MO</title>
+        <desc id="pipeline-go-mo-forecast-desc">Khi M07 xác minh dữ liệu Clean của M05 và phát _CLEAN_READY, nhánh dự báo đề xuất đưa 12 mốc gần nhất vào SparseGWN-STID để dự báo lưu lượng xe và độ chiếm dụng cho từng cảm biến.</desc>
+        <defs>
+          <marker id="arrow" viewBox="0 0 9 9" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse">
+            <path d="M1 1 L8 4.5 L1 8" fill="none" stroke="#a1a8b5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <marker id="forecast-arrow" viewBox="0 0 9 9" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse">
+            <path d="M1 1 L8 4.5 L1 8" fill="none" stroke="#bfade6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>
+
+        <rect width="960" height="704" fill="#18191e"/>
+        <text x="56" y="58" class="title">Kết nối mô hình dự báo GO-MO</text>
+        <text x="56" y="86" class="detail">Điểm nối sau M05</text>
+
+        <rect x="432" y="208" width="480" height="464" rx="16" fill="#221d2c" stroke="#443451"/>
+        <text x="456" y="237" class="tag purple">NHÁNH DỰ BÁO · ĐỀ XUẤT</text>
+
+        <g class="route" marker-end="url(#arrow)">
+          <line x1="200" y1="220" x2="200" y2="256"/>
+          <path d="M344 172 H392 Q400 172 400 180 V274 Q400 282 408 282 H496"/>
+          <line x1="344" y1="440" x2="496" y2="440"/>
+        </g>
+        <g class="route forecast-route" marker-end="url(#forecast-arrow)">
+          <line x1="344" y1="317" x2="496" y2="317" class="trigger"/>
+          <line x1="680" y1="352" x2="680" y2="392"/>
+          <line x1="680" y1="488" x2="680" y2="528"/>
+        </g>
+        <rect x="356" y="327" width="128" height="26" rx="13" fill="#2c233a" stroke="#7b649c"/>
+        <text x="420" y="345" text-anchor="middle" class="tech purple" style="font-size:13px">_CLEAN_READY</text>
+
+        <g>
+          <rect x="56" y="124" width="288" height="96" rx="16" fill="#253041" stroke="#6b8cd1" stroke-width="1.3"/>
+          <text x="76" y="150" class="tag blue">M05 · DỮ LIỆU ĐÃ LÀM SẠCH</text>
+          <text x="76" y="179" class="name">HDFS Clean</text>
+          <text x="76" y="204" class="tech">gomo_clean.traffic_enriched</text>
+        </g>
+        <g>
+          <rect x="56" y="256" width="288" height="88" rx="16" fill="#39342e" stroke="#ae9166" stroke-width="1.3" stroke-dasharray="4 3"/>
+          <text x="76" y="280" class="tag" style="fill:#ead3a9">M07 · OOZIE WORKFLOW</text>
+          <text x="76" y="308" class="name">Verify Clean</text>
+          <text x="76" y="331" class="detail">Xác minh phân vùng Clean</text>
+        </g>
+        <g>
+          <rect x="56" y="392" width="288" height="96" rx="16" fill="#0b293e" stroke="#426783" stroke-width="1.3"/>
+          <text x="76" y="417" class="tag blue">CHECKPOINT</text>
+          <text x="76" y="445" class="name blue">best_model.pt</text>
+          <text x="76" y="470" class="detail">Trọng số, đồ thị và bộ chuẩn hóa</text>
+        </g>
+
+        <g>
+          <rect x="496" y="256" width="368" height="96" rx="16" fill="#33303f" stroke="#7a6d92" stroke-width="1.3"/>
+          <text x="516" y="282" class="tag purple">ĐỌC DỮ LIỆU CLEAN</text>
+          <text x="516" y="309" class="name">Chuẩn bị cửa sổ đầu vào</text>
+          <text x="516" y="334" class="detail">12 mốc × 15 phút theo từng cảm biến</text>
+        </g>
+        <g>
+          <rect x="496" y="392" width="368" height="96" rx="16" fill="#3a2a52" stroke="#b59cdd" stroke-width="1.7"/>
+          <text x="516" y="417" class="tag purple">OOZIE SHELL ACTION · PYTORCH</text>
+          <text x="516" y="445" class="name purple">SparseGWN-STID</text>
+          <text x="516" y="470" class="tech">predict_at() · 4.439 cảm biến</text>
+        </g>
+        <g>
+          <rect x="496" y="528" width="368" height="124" rx="16" fill="#293548" stroke="#6b8cd1" stroke-width="1.3"/>
+          <text x="516" y="554" class="tag blue">12 MỐC DỰ BÁO · +15 PHÚT ĐẾN +3 GIỜ</text>
+          <text x="516" y="582" class="name">Bảng dự báo theo cảm biến</text>
+          <text x="516" y="608" class="detail">Lưu lượng xe và độ chiếm dụng</text>
+          <text x="516" y="632" class="tech">gomo_forecast.traffic_predictions</text>
+        </g>
+      </svg>
+    </figure>
+  </main>
+</body>
+</html>

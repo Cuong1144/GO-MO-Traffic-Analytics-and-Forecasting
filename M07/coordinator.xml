@@ -1,0 +1,41 @@
+<coordinator-app name="gomo-quarter-hour" frequency="${coord:minutes(15)}"
+    start="${start}" end="${end}" timezone="Europe/Madrid" xmlns="uri:oozie:coordinator:0.4">
+  <controls>
+    <timeout>60</timeout>
+    <concurrency>1</concurrency>
+    <execution>FIFO</execution>
+    <throttle>4</throttle>
+  </controls>
+  <datasets>
+    <dataset name="flume-hour" frequency="${coord:hours(1)}" initial-instance="2021-12-31T23:00Z"
+        timezone="UTC">
+      <uri-template>${nameNode}/gomo/oozie/m07/ready/year=${YEAR}/month=${MONTH}/day=${DAY}/hour=${HOUR}</uri-template>
+      <done-flag>_READY</done-flag>
+    </dataset>
+  </datasets>
+  <input-events>
+    <data-in name="closed-hour" dataset="flume-hour"><instance>${coord:current(-1)}</instance></data-in>
+  </input-events>
+  <action>
+    <workflow>
+      <app-path>${app}</app-path>
+      <configuration>
+        <property><name>app</name><value>${app}</value></property>
+        <property><name>nameNode</name><value>${nameNode}</value></property>
+        <property><name>resourceManager</name><value>${resourceManager}</value></property>
+        <property><name>snapshot</name><value>${snapshot}</value></property>
+        <property><name>sensorMetadata</name><value>${sensorMetadata}</value></property>
+        <property><name>analyticsRequest</name><value>none</value></property>
+        <property><name>recoveryEnabled</name><value>${recoveryEnabled}</value></property>
+        <property><name>recoveryModel</name><value>${recoveryModel}</value></property>
+        <property><name>recoveryTimeout</name><value>${recoveryTimeout}</value></property>
+        <property><name>recoveryCutoff</name><value>none</value></property>
+        <property><name>window</name><value>${coord:dataIn('closed-hour')}</value></property>
+        <property><name>refresh</name><value>false</value></property>
+        <property><name>force</name><value>false</value></property>
+        <property><name>failure</name><value>none</value></property>
+        <property><name>oozie.use.system.libpath</name><value>true</value></property>
+      </configuration>
+    </workflow>
+  </action>
+</coordinator-app>

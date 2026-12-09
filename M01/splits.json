@@ -1,0 +1,5 @@
+[
+  {"split": "train", "start": "2022-01-01", "end_exclusive": "2024-01-01"},
+  {"split": "validation", "start": "2024-01-01", "end_exclusive": "2024-07-01"},
+  {"split": "test", "start": "2024-07-01", "end_exclusive": "2025-01-01"}
+]

@@ -1,0 +1,261 @@
+{
+  "schema_version": 1,
+  "timezone": "Europe/Madrid",
+  "interval_minutes": 15,
+  "period": "calendar_month",
+  "rules": "../quality_rules.md",
+  "splits": [
+    {
+      "split": "train",
+      "start": "2022-01-01",
+      "end_exclusive": "2024-01-01"
+    },
+    {
+      "split": "validation",
+      "start": "2024-01-01",
+      "end_exclusive": "2024-07-01"
+    },
+    {
+      "split": "test",
+      "start": "2024-07-01",
+      "end_exclusive": "2025-01-01"
+    }
+  ],
+  "sensors": {
+    "file": "traffic_sensors.csv",
+    "bytes": 903248,
+    "sha256": "daa556f2647ede7977bd2b0c800a4d1e7fa3db5c2eb30a80048322be81b63407"
+  },
+  "capability_metadata": null,
+  "profile": {
+    "file": "../profile.json",
+    "sha256": "0e70078c3c02950111ef8761fd1dadf740bc7db2668df0bfdb904fe2909c3b0e"
+  },
+  "years": [
+    {
+      "file": "2022.csv",
+      "sha256": "384a88f24ade00ea649781b7a87112e30bf357f5e5c33aab311173feaf6c67cf",
+      "rows": 189288,
+      "traffic_source": {
+        "file": "traffic_data_2022.csv",
+        "bytes": 5983042460,
+        "rows": 156786566,
+        "first": "2022-01-01 00:00:00",
+        "last": "2022-12-31 23:45:00"
+      },
+      "excluded_clock": {
+        "spring_nonexistent": {
+          "start": "2022-03-27 02:00:00",
+          "source_rows": 17828
+        },
+        "autumn_ambiguous": {
+          "start": "2022-10-30 02:00:00",
+          "source_rows": 18052
+        }
+      },
+      "metrics": {
+        "traffic_intensity": {
+          "unknown_sensor_months": 11705,
+          "source_rows": 156786566,
+          "source_values": 156786566,
+          "raw_zeros": 4206715,
+          "expected_slots": 147352337,
+          "observed_slots": 141963947,
+          "valid_zeros": 2400947,
+          "unknown_capability_zeros": 591690,
+          "unsupported_zeros": 0,
+          "unresolved_speed_zeros": 0,
+          "other_excluded_zeros": 1214078,
+          "absent_row_slots": 0,
+          "unobserved_present_slots": 5388390,
+          "gap_count": 1290179,
+          "supported_sensor_months": 51391
+        },
+        "sensor_occupancy": {
+          "unknown_sensor_months": 11705,
+          "source_rows": 156786566,
+          "source_values": 156786566,
+          "raw_zeros": 36623840,
+          "expected_slots": 147273971,
+          "observed_slots": 141693833,
+          "valid_zeros": 34105399,
+          "unknown_capability_zeros": 742615,
+          "unsupported_zeros": 0,
+          "unresolved_speed_zeros": 0,
+          "other_excluded_zeros": 1775826,
+          "absent_row_slots": 0,
+          "unobserved_present_slots": 5580138,
+          "gap_count": 1367004,
+          "supported_sensor_months": 51391
+        },
+        "avg_speed": {
+          "unknown_sensor_months": 59920,
+          "source_rows": 156786566,
+          "source_values": 156786566,
+          "raw_zeros": 143094586,
+          "expected_slots": 8435670,
+          "observed_slots": 7955799,
+          "valid_zeros": 0,
+          "unknown_capability_zeros": 142539445,
+          "unsupported_zeros": 0,
+          "unresolved_speed_zeros": 555141,
+          "other_excluded_zeros": 0,
+          "absent_row_slots": 0,
+          "unobserved_present_slots": 479871,
+          "gap_count": 107541,
+          "supported_sensor_months": 3176
+        }
+      }
+    },
+    {
+      "file": "2023.csv",
+      "sha256": "ebd2cd057bf61bd472ef50add3c2ae805792e64e13d37d7f4fe5434de477f4fe",
+      "rows": 189288,
+      "traffic_source": {
+        "file": "traffic_data_2023.csv",
+        "bytes": 6163447637,
+        "rows": 161577596,
+        "first": "2023-01-01 00:00:00",
+        "last": "2023-12-31 23:45:00"
+      },
+      "excluded_clock": {
+        "spring_nonexistent": {
+          "start": "2023-03-26 02:00:00",
+          "source_rows": 18236
+        },
+        "autumn_ambiguous": {
+          "start": "2023-10-29 02:00:00",
+          "source_rows": 18652
+        }
+      },
+      "metrics": {
+        "traffic_intensity": {
+          "unknown_sensor_months": 8381,
+          "source_rows": 161577596,
+          "source_values": 161574581,
+          "raw_zeros": 4439827,
+          "expected_slots": 157208102,
+          "observed_slots": 151481639,
+          "valid_zeros": 2411942,
+          "unknown_capability_zeros": 479045,
+          "unsupported_zeros": 0,
+          "unresolved_speed_zeros": 0,
+          "other_excluded_zeros": 1548840,
+          "absent_row_slots": 0,
+          "unobserved_present_slots": 5726463,
+          "gap_count": 1429363,
+          "supported_sensor_months": 54715
+        },
+        "sensor_occupancy": {
+          "unknown_sensor_months": 8381,
+          "source_rows": 161577596,
+          "source_values": 161574581,
+          "raw_zeros": 38966235,
+          "expected_slots": 157199667,
+          "observed_slots": 151236198,
+          "valid_zeros": 36294358,
+          "unknown_capability_zeros": 523862,
+          "unsupported_zeros": 0,
+          "unresolved_speed_zeros": 0,
+          "other_excluded_zeros": 2148015,
+          "absent_row_slots": 0,
+          "unobserved_present_slots": 5963469,
+          "gap_count": 1544898,
+          "supported_sensor_months": 54715
+        },
+        "avg_speed": {
+          "unknown_sensor_months": 58279,
+          "source_rows": 161577596,
+          "source_values": 161577596,
+          "raw_zeros": 147902897,
+          "expected_slots": 13845585,
+          "observed_slots": 13225380,
+          "valid_zeros": 0,
+          "unknown_capability_zeros": 147418228,
+          "unsupported_zeros": 0,
+          "unresolved_speed_zeros": 484669,
+          "other_excluded_zeros": 0,
+          "absent_row_slots": 0,
+          "unobserved_present_slots": 620205,
+          "gap_count": 142318,
+          "supported_sensor_months": 4817
+        }
+      }
+    },
+    {
+      "file": "2024.csv",
+      "sha256": "85562a1f892f36331e7c113efec545e8e681acfe8fcf40cf80e0fbdf8e18e404",
+      "rows": 189288,
+      "traffic_source": {
+        "file": "traffic_data_2024.csv",
+        "bytes": 6346889729,
+        "rows": 166337089,
+        "first": "2024-01-01 00:00:00",
+        "last": "2024-12-31 23:45:00"
+      },
+      "excluded_clock": {
+        "spring_nonexistent": {
+          "start": "2024-03-31 02:00:00",
+          "source_rows": 18952
+        },
+        "autumn_ambiguous": {
+          "start": "2024-10-27 02:00:00",
+          "source_rows": 18904
+        }
+      },
+      "metrics": {
+        "traffic_intensity": {
+          "unknown_sensor_months": 7027,
+          "source_rows": 166337089,
+          "source_values": 166183446,
+          "raw_zeros": 3979241,
+          "expected_slots": 161752928,
+          "observed_slots": 156268882,
+          "valid_zeros": 2685472,
+          "unknown_capability_zeros": 621418,
+          "unsupported_zeros": 0,
+          "unresolved_speed_zeros": 0,
+          "other_excluded_zeros": 672351,
+          "absent_row_slots": 0,
+          "unobserved_present_slots": 5484046,
+          "gap_count": 1433386,
+          "supported_sensor_months": 56069
+        },
+        "sensor_occupancy": {
+          "unknown_sensor_months": 7028,
+          "source_rows": 166337089,
+          "source_values": 166183446,
+          "raw_zeros": 41814395,
+          "expected_slots": 161751046,
+          "observed_slots": 156097365,
+          "valid_zeros": 38806857,
+          "unknown_capability_zeros": 833858,
+          "unsupported_zeros": 0,
+          "unresolved_speed_zeros": 0,
+          "other_excluded_zeros": 2173680,
+          "absent_row_slots": 0,
+          "unobserved_present_slots": 5653681,
+          "gap_count": 1524339,
+          "supported_sensor_months": 56068
+        },
+        "avg_speed": {
+          "unknown_sensor_months": 58439,
+          "source_rows": 166337089,
+          "source_values": 166337089,
+          "raw_zeros": 152805005,
+          "expected_slots": 13002546,
+          "observed_slots": 12512185,
+          "valid_zeros": 0,
+          "unknown_capability_zeros": 152493902,
+          "unsupported_zeros": 0,
+          "unresolved_speed_zeros": 311103,
+          "other_excluded_zeros": 0,
+          "absent_row_slots": 0,
+          "unobserved_present_slots": 490361,
+          "gap_count": 128579,
+          "supported_sensor_months": 4657
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+*.sh text eol=lf
+*.pt binary
+
+# Manifests verify these artifacts byte for byte.
+/M01/profile.json -text
+/M01/coverage/** -text
+/M09/runtime/go-mo-model/*.json -text

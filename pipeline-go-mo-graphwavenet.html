@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pipeline GO-MO với Graph WaveNet</title>
+<style>
+  :root {
+    color-scheme: light;
+    --paper: #f7f9fb;
+    --panel: #fff;
+    --ink: #172837;
+    --muted: #40586b;
+    --line: #cbd7e1;
+    --border: #869eaf;
+    --store: #e9f1f7;
+    --accent: #8a4021;
+    --accent-bg: #faeee7;
+    --link: #245b84;
+    font-family: "Segoe UI", Arial, sans-serif;
+    color: var(--ink);
+    background: var(--paper);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  main { max-width: 1232px; padding: 52px clamp(16px, 4vw, 56px) 64px; margin-inline: auto; }
+  header { margin-bottom: 26px; }
+  h1 { font-size: clamp(34px, 5vw, 58px); line-height: 1.08; letter-spacing: -.045em; margin: 0; }
+  h2 { font-size: clamp(23px, 3vw, 31px); letter-spacing: -.026em; margin: 0 0 15px; line-height: 1.2; }
+  p, li { line-height: 1.6; }
+  header p { max-width: 70ch; margin: 14px 0 0; color: var(--muted); font-size: 17px; }
+  main > section { margin-top: 34px; }
+  figure { margin: 0; }
+  .diagram-container, .table-scroll { max-width: 100%; overflow-x: auto; }
+  .diagram-container { border: 1px solid var(--line); border-radius: 8px; }
+  .diagram-container:focus-visible, .table-scroll:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; }
+  svg { display: block; width: 100%; min-width: 1120px; height: auto; background: #17191e; }
+  svg text { font-family: "Segoe UI", Arial, sans-serif; fill: #f1f3f5; }
+  svg .node text, svg .line-label text { text-anchor: middle; }
+  svg .node-name { font-size: 23px; font-weight: 700; }
+  svg .sub { font-size: 18px; fill: #c8ceda; }
+  svg .node rect { stroke-width: 1.6; }
+  svg .source rect { fill: #042847; stroke: #274660; }
+  svg .source text { fill: #a2d5ff; }
+  svg .coordinator rect { fill: #403d43; stroke: #ef5b56; }
+  svg .compute rect { fill: #354143; stroke: #21a083; }
+  svg .clean-store rect { fill: #383d47; stroke: #618bff; }
+  svg .oozie rect { fill: #3f3e39; stroke: #e3a050; stroke-dasharray: 4 4; }
+  svg .repair-step rect { fill: #373140; stroke: #927eb0; }
+  svg .repair-focus rect { fill: #392c52; stroke: #c4a8ff; stroke-width: 2; }
+  svg .repair-focus .node-name { fill: #e1d1ff; }
+  svg .connector { fill: none; stroke: #9aa4ad; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  svg .control-flow { stroke-dasharray: 5 4; }
+  svg .repair-flow { stroke: #bea7f9; }
+  svg .repair-label { font-size: 16px; fill: #c8ceda; }
+  svg .line-label rect { fill: #051724; stroke: #315572; stroke-width: 1.4; }
+  svg .line-label text { fill: #a2d5ff; font-size: 19px; font-weight: 600; }
+  svg .lane { stroke-width: 1; }
+  svg .lane-base { fill: #1b2028; stroke: #303d4e; }
+  svg .lane-repair { fill: #221d2d; stroke: #443955; }
+  svg .lane-label { font-size: 15px; font-weight: 700; letter-spacing: .06em; fill: #b4c6d9; }
+  svg .repair-lane-label { fill: #d2c0f5; }
+  svg .repair-coordinator rect { fill: #352944; stroke: #a28aca; stroke-dasharray: 4 4; }
+  svg .ready-label rect { fill: #261d37; stroke: #79639d; }
+  svg .ready-label text { fill: #e2d4ff; font-size: 17px; }
+  svg .ready-label .short-ready { font-size: 13.5px; }
+  figcaption { margin-top: 10px; font-size: 14px; color: var(--muted); }
+  table { min-width: 720px; border-collapse: collapse; width: 100%; background: var(--panel); font-size: 15px; line-height: 1.5; }
+  th, td { text-align: left; border-bottom: 1px solid var(--line); padding: 12px 16px; vertical-align: top; }
+  thead { background: var(--store); }
+  tbody th { width: 24%; }
+  td:nth-child(2) { width: 36%; }
+  code { font-family: Consolas, monospace; font-size: .92em; overflow-wrap: anywhere; }
+  .formula { display: block; background: var(--store); border-left: 3px solid var(--border); margin: 14px 0; padding: 12px 16px; line-height: 1.6; }
+  .detail { max-width: 90ch; }
+  ol { padding-left: 24px; }
+  li + li { margin-top: 9px; }
+  footer { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 30px; font-size: 14px; }
+  a { color: var(--link); }
+  @media print {
+    .diagram-container, .table-scroll { overflow: visible; }
+    svg, table { min-width: 0; }
+    table, figure { break-inside: avoid; }
+    * { print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Pipeline GO-MO với Graph WaveNet</h1>
+  <p>Thiết kế bổ sung cho GO-MO. Graph WaveNet khôi phục số đo bị thiếu tại các mốc đã qua và cung cấp dữ liệu kèm cờ chất lượng cho Hive/Pig.</p>
+</header>
+<figure>
+  <div class="diagram-container" tabindex="0" aria-label="Sơ đồ kiến trúc GO-MO, có thể cuộn ngang">
+    <svg xmlns="http://www.w3.org/2000/svg" width="1120" height="2248" viewBox="0 0 1120 2248" role="img" aria-labelledby="pipeline-go-mo-graphwavenet-title pipeline-go-mo-graphwavenet-desc">
+      <title id="pipeline-go-mo-graphwavenet-title">Điều phối pipeline GO-MO với Graph WaveNet</title>
+      <desc id="pipeline-go-mo-graphwavenet-desc">Verify Clean xác minh đầu vào trước Oozie Decision. Sub-workflow trả trạng thái OK hoặc lỗi về Plan Analytics. Dữ liệu khôi phục đi theo mũi tên riêng vào Plan Analytics để chốt đầu vào cho Hive và Pig.</desc>
+      <defs>
+        <marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="12" refX="8.5" refY="6" orient="auto"><path d="M2 1 8 6 2 11" fill="none" stroke="#9aa4ad" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+        <marker id="arrow-repair" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="12" refX="8.5" refY="6" orient="auto"><path d="M2 1 8 6 2 11" fill="none" stroke="#bea7f9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+      </defs>
+      <rect width="1120" height="2248" fill="#17191e"/>
+      <rect class="lane lane-base" x="24" y="832" width="556" height="1396" rx="18"/>
+      <rect class="lane lane-repair" x="608" y="968" width="488" height="636" rx="18"/>
+      <text class="lane-label" x="48" y="866">OOZIE WORKFLOW</text>
+      <text class="lane-label repair-lane-label" x="642" y="1002">SUB-WORKFLOW KHÔI PHỤC</text>
+
+      <g class="connector" marker-end="url(#arrow)">
+        <path data-from="dataset" data-to="traffic-csv" d="M224 100 V140"/>
+        <path data-from="dataset" data-to="sensors-csv" d="M298 100 V112 Q298 120 306 120 H536 Q544 120 544 128 V140"/>
+        <path data-from="traffic-csv" data-to="generator" d="M224 212 V248"/>
+        <path data-from="sensors-csv" data-to="mysql" d="M544 212 V248"/>
+        <path data-from="generator" data-to="flume" d="M224 320 V356"/>
+        <path data-from="mysql" data-to="sqoop" d="M544 320 V356"/>
+        <path data-from="flume" data-to="raw-traffic" d="M224 428 V464"/>
+        <path data-from="sqoop" data-to="raw-sensors" d="M544 428 V464"/>
+        <path data-from="raw-traffic" data-to="cleaning" d="M224 544 V596"/>
+        <path data-from="raw-sensors" data-to="cleaning" d="M544 544 V558 Q544 566 536 566 H344 Q336 566 336 574 V596"/>
+        <path data-from="cleaning" data-to="clean" d="M336 680 V720"/>
+      </g>
+      <g class="connector control-flow" marker-end="url(#arrow)">
+        <path data-from="coordinator" data-to="sqoop" d="M834 228 V330 Q834 338 826 338 H628 Q620 338 620 346 V356"/>
+        <path data-from="coordinator" data-to="cleaning" d="M1004 228 V570 Q1004 578 996 578 H490 Q482 578 482 586 V596"/>
+        <path data-from="clean" data-to="verify-clean" d="M336 804 V884"/>
+        <path data-from="verify-clean" data-to="recovery-decision" d="M336 960 V1020"/>
+        <path data-from="recovery-decision" data-to="plan-analytics" d="M300 1096 V1512"/>
+        <path data-from="recovery-workflow" data-to="plan-analytics" data-transition="error" d="M684 1072 H566 Q558 1072 558 1080 V1464 Q558 1472 550 1472 H448 Q440 1472 440 1480 V1512"/>
+        <path data-from="plan-analytics" data-to="fork" d="M336 1592 V1624"/>
+        <path data-from="fork" data-to="hive" d="M286 1700 V1718 Q286 1726 278 1726 H169 Q161 1726 161 1734 V1772"/>
+        <path data-from="fork" data-to="pig" d="M386 1700 V1772"/>
+        <path data-from="hive" data-to="join" d="M161 1848 V1866 Q161 1874 169 1874 H266 Q274 1874 274 1882 V1908"/>
+        <path data-from="pig" data-to="join" d="M429 1848 V1866 Q429 1874 421 1874 H404 Q396 1874 396 1882 V1908"/>
+        <path data-from="join" data-to="archive" d="M336 1984 V2020"/>
+      </g>
+      <g class="connector repair-flow control-flow" marker-end="url(#arrow-repair)">
+        <path data-from="recovery-decision" data-to="recovery-workflow" d="M476 1056 H680"/>
+        <path data-from="recovery-workflow" data-to="preparation" d="M860 1096 V1136"/>
+        <path data-from="preparation" data-to="graphwavenet" d="M860 1212 V1252"/>
+        <path data-from="graphwavenet" data-to="publish-recovery" d="M860 1332 V1372"/>
+        <path data-from="recovery-workflow" data-to="plan-analytics" data-transition="ok" d="M687 1084 H626 Q618 1084 618 1092 V1488 Q618 1496 610 1496 H488 Q480 1496 480 1504 V1512"/>
+      </g>
+      <g class="connector repair-flow" marker-end="url(#arrow-repair)">
+        <path data-from="publish-recovery" data-to="restored" d="M860 1448 V1488"/>
+        <path data-from="restored" data-to="plan-analytics" d="M684 1542 H516"/>
+      </g>
+      <path class="connector" data-from="archive" data-to="results" d="M336 2104 V2140" marker-end="url(#arrow)"/>
+      <g data-node-id="dataset" class="node source">
+        <rect x="96" y="28" width="256" height="72" rx="22"/>
+        <text class="node-name" x="224" y="71">GO-MO Dataset</text>
+      </g>
+      <g data-node-id="traffic-csv" class="node source">
+        <rect x="104" y="144" width="240" height="68" rx="22"/>
+        <text class="node-name" x="224" y="185">Traffic CSV</text>
+      </g>
+      <g data-node-id="sensors-csv" class="node source">
+        <rect x="424" y="144" width="240" height="68" rx="22"/>
+        <text class="node-name" x="544" y="185">Sensors CSV</text>
+      </g>
+      <g data-node-id="coordinator" class="node coordinator">
+        <rect x="754" y="138" width="330" height="90" rx="22"/>
+        <text class="node-name" x="919" y="177">Apache Oozie Coordinator</text>
+        <text class="sub" x="919" y="203">Xét lịch mỗi 15 phút</text>
+      </g>
+      <g data-node-id="generator" class="node source">
+        <rect x="46" y="252" width="356" height="68" rx="22"/>
+        <text class="node-name" x="224" y="293">Python Batch Generator</text>
+      </g>
+      <g data-node-id="mysql" class="node source">
+        <rect x="452" y="252" width="184" height="68" rx="22"/>
+        <text class="node-name" x="544" y="293">MySQL</text>
+      </g>
+      <g data-node-id="flume" class="node source">
+        <rect x="84" y="360" width="280" height="68" rx="22"/>
+        <text class="node-name" x="224" y="401">Flume SpoolDir</text>
+      </g>
+      <g data-node-id="sqoop" class="node source">
+        <rect x="416" y="360" width="256" height="68" rx="22"/>
+        <text class="node-name" x="544" y="401">Sqoop Import</text>
+      </g>
+      <g data-node-id="raw-traffic" class="node source">
+        <rect x="76" y="468" width="296" height="76" rx="22"/>
+        <text class="node-name" x="224" y="500">HDFS Raw Traffic</text>
+        <text class="sub" x="224" y="526">Time Partitioning</text>
+      </g>
+      <g data-node-id="raw-sensors" class="node source">
+        <rect x="402" y="468" width="284" height="76" rx="22"/>
+        <text class="node-name" x="544" y="513">HDFS Raw Sensors</text>
+      </g>
+      <g data-node-id="cleaning" class="node compute">
+        <rect x="120" y="600" width="432" height="80" rx="22"/>
+        <text class="node-name" x="336" y="634">Hive Cleaning + MapJoin</text>
+        <text class="sub" x="336" y="660">Apache Tez</text>
+      </g>
+      <g data-node-id="clean" class="node clean-store">
+        <rect x="192" y="724" width="288" height="80" rx="22"/>
+        <text class="node-name" x="336" y="758">HDFS Clean</text>
+        <text class="sub" x="336" y="784">ORC + Snappy</text>
+      </g>
+      <g data-node-id="verify-clean" class="node oozie">
+        <rect x="196" y="888" width="280" height="72" rx="22"/>
+        <text class="node-name" x="336" y="918">Verify Clean</text>
+        <text class="sub" x="336" y="944">Oozie Shell Action</text>
+      </g>
+      <g data-node-id="recovery-decision" class="node oozie">
+        <rect x="196" y="1024" width="280" height="72" rx="22"/>
+        <text class="node-name" x="336" y="1054">Oozie Decision</text>
+        <text class="sub" x="336" y="1080">Bật khôi phục?</text>
+      </g>
+      <g data-node-id="recovery-workflow" class="node repair-coordinator">
+        <rect x="684" y="1024" width="352" height="72" rx="22"/>
+        <text class="node-name" x="860" y="1054">Oozie Sub-workflow</text>
+        <text class="sub" x="860" y="1080">Khôi phục số đo</text>
+      </g>
+      <g data-node-id="preparation" class="node repair-step">
+        <rect x="684" y="1140" width="352" height="72" rx="22"/>
+        <text class="node-name" x="860" y="1170">Hive Data Preparation</text>
+        <text class="sub" x="860" y="1196">Oozie Hive2 Action · Tez</text>
+      </g>
+      <g data-node-id="graphwavenet" class="node repair-focus">
+        <rect x="684" y="1256" width="352" height="76" rx="22"/>
+        <text class="node-name" x="860" y="1288">Graph WaveNet</text>
+        <text class="sub" x="860" y="1314">Oozie Shell Action · PyTorch</text>
+      </g>
+      <g data-node-id="publish-recovery" class="node repair-step">
+        <rect x="684" y="1376" width="352" height="72" rx="22"/>
+        <text class="node-name" x="860" y="1406">Verify &amp; Publish</text>
+        <text class="sub" x="860" y="1432">Oozie Shell Action</text>
+      </g>
+      <g data-node-id="restored" class="node clean-store">
+        <rect x="684" y="1492" width="352" height="76" rx="22"/>
+        <text class="node-name" x="860" y="1524">HDFS Recovered Data</text>
+        <text class="sub" x="860" y="1550">ORC + Snappy</text>
+      </g>
+      <g data-node-id="plan-analytics" class="node oozie">
+        <rect x="160" y="1516" width="352" height="76" rx="22"/>
+        <text class="node-name" x="336" y="1548">Oozie Plan Analytics</text>
+        <text class="sub" x="336" y="1574">Chốt đầu vào cho Hive và Pig</text>
+      </g>
+      <g data-node-id="fork" class="node oozie">
+        <rect x="216" y="1628" width="240" height="72" rx="22"/>
+        <text class="node-name" x="336" y="1671">Oozie Fork</text>
+      </g>
+      <g data-node-id="hive" class="node compute">
+        <rect x="52" y="1776" width="218" height="72" rx="22"/>
+        <text class="node-name" x="161" y="1806">Hive Analytics</text>
+        <text class="sub" x="161" y="1832">Tez</text>
+      </g>
+      <g data-node-id="pig" class="node compute">
+        <rect x="320" y="1776" width="218" height="72" rx="22"/>
+        <text class="node-name" x="429" y="1806">Pig Analytics</text>
+        <text class="sub" x="429" y="1832">Tez</text>
+      </g>
+      <g data-node-id="join" class="node oozie">
+        <rect x="216" y="1912" width="240" height="72" rx="22"/>
+        <text class="node-name" x="336" y="1955">Oozie Join</text>
+      </g>
+      <g data-node-id="archive" class="node compute">
+        <rect x="162" y="2024" width="348" height="80" rx="22"/>
+        <text class="node-name" x="336" y="2058">Verify &amp; Archive</text>
+        <text class="sub" x="336" y="2084">Đối chiếu và công bố</text>
+      </g>
+      <g data-node-id="results" class="node source">
+        <rect x="192" y="2144" width="288" height="68" rx="22"/>
+        <text class="node-name" x="336" y="2185">HDFS Results</text>
+      </g>
+      <g class="line-label">
+        <rect x="783" y="268" width="102" height="36" rx="18"/>
+        <text x="834" y="293">Khi cần</text>
+        <rect x="904" y="410" width="200" height="36" rx="18"/>
+        <text x="1004" y="435">Chờ giờ Raw _READY</text>
+        <rect x="234" y="1276" width="132" height="36" rx="18"/>
+        <text x="300" y="1301">Tắt khôi phục</text>
+      </g>
+      <g class="line-label ready-label">
+        <rect x="256" y="974" width="160" height="36" rx="18"/>
+        <text x="336" y="999">_CLEAN_READY</text>
+        <rect x="534" y="1018" width="94" height="28" rx="14"/>
+        <text x="581" y="1038">Bật</text>
+        <rect x="522" y="1502" width="156" height="32" rx="16"/>
+        <text class="short-ready" x="600" y="1523">_RECOVERED_READY</text>
+      </g>
+      <text class="repair-label" x="548" y="1331" text-anchor="end">Lỗi / hết thời gian</text>
+      <text class="repair-label" x="632" y="1331">OK</text>
+    </svg>
+  </div>
+  <figcaption>Verify Clean ghi <code>_CLEAN_READY</code> sau khi xác minh đầu vào. Nét đứt <code>OK</code> đưa luồng điều phối từ sub-workflow về Plan Analytics. Đường tím liền biểu thị dữ liệu khôi phục đã công bố.</figcaption>
+</figure>
+
+<section aria-labelledby="oozie-heading" class="detail">
+  <h2 id="oozie-heading">Điều phối nhánh Graph WaveNet bằng Oozie</h2>
+  <ol>
+    <li><strong>Chọn có chạy khôi phục sau M05.</strong> Coordinator gốc vẫn xét lịch mỗi 15 phút và chờ giờ Raw có <code>_READY</code>. Trong workflow đề xuất, Verify Clean xác minh các phân vùng và ghi <code>_CLEAN_READY</code> với thông tin cửa sổ, snapshot cảm biến và phiên bản Clean. Nếu bước này lỗi, workflow dừng trước Decision. Oozie Decision kiểm tra tùy chọn khôi phục và độ phủ của cửa sổ ngữ cảnh.</li>
+    <li><strong>Oozie chạy sub-workflow đến khi có kết quả hoặc lỗi.</strong> Hive2 Action chạy Hive trên Tez để tạo lưới và mặt nạ. Shell Action gọi Graph WaveNet trên PyTorch với checkpoint, scaler và thứ tự cảm biến đã khóa phiên bản. Action công bố kiểm tra ORC, khóa và miền giá trị rồi mới ghi <code>_RECOVERED_READY</code>. Oozie chuyển theo nhánh <code>OK</code> về Plan Analytics sau khi sub-workflow hoàn tất. Nhánh lỗi hoặc hết giới hạn chạy cũng về Plan Analytics để dùng Clean đã xác minh.</li>
+    <li><strong>Plan Analytics chốt chung một đầu vào trước Fork.</strong> Khi kết quả khôi phục đã qua kiểm tra và khớp cửa sổ, phiên bản Clean và phiên bản mô hình, ghi tham chiếu tới Clean và dữ liệu khôi phục vào manifest của lượt chạy. Hive Analytics và Pig Analytics trên Tez dùng cùng manifest để ghép số đo theo cảm biến, thời điểm và chỉ số. Khi nhánh khôi phục tắt, thiếu ngữ cảnh hoặc lỗi, manifest chỉ chọn Clean.</li>
+    <li><strong>Đối chiếu đúng phiên bản đầu vào.</strong> Nếu lần chạy dùng dữ liệu bổ sung, bước đối chiếu cần đọc manifest đã chốt, kiểm tra số đo gốc và số đo ước tính theo từng trạng thái, và lưu phiên bản của cả hai đầu vào. Luồng có khôi phục sẽ đợi sub-workflow trước khi mở Fork.</li>
+  </ol>
+</section>
+
+<section aria-labelledby="status-heading">
+  <h2 id="status-heading">Phân biệt số 0, thiếu mẫu và thiếu khả năng đo</h2>
+  <div class="table-scroll" tabindex="0" aria-label="Bảng trạng thái phép đo, có thể cuộn ngang">
+    <table>
+      <thead><tr><th scope="col">Trạng thái</th><th scope="col">Bằng chứng</th><th scope="col">Xử lý cho nhánh khôi phục</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Số 0 quan sát hợp lệ</th><td>Có mẫu đúng khung giờ. Chỉ số được hỗ trợ, phép đo qua kiểm tra chất lượng và bit nội suy của chỉ số bằng 0.</td><td>Giữ giá trị 0 và <code>observed_mask=1</code> cho lưu lượng hoặc độ chiếm dụng. Với tốc độ, cần thêm quy ước nguồn xác nhận ý nghĩa của số 0.</td></tr>
+        <tr><th scope="row">Thiếu mẫu dự kiến</th><td>Cảm biến đang trong thời gian hoạt động, đến hạn báo cáo và hết thời gian chờ nhưng thiếu dòng. Nhảy số thứ tự hoặc log truyền nhận giúp xác nhận mất gói nếu có bằng chứng.</td><td><code>NULL</code>, <code>observed_mask=0</code>. Xét khôi phục nếu chỉ số được hỗ trợ và có đủ ngữ cảnh. Với CSV lịch sử, gắn trạng thái thiếu quan sát. Theo dõi mẫu đến trễ riêng.</td></tr>
+        <tr><th scope="row">Có dòng, thiếu hoặc lỗi chỉ số</th><td>Ô trống, giá trị lỗi, cờ chất lượng xấu hoặc chỉ số tương ứng đã được nội suy. Cờ chất lượng trống được lưu là chưa rõ.</td><td>Loại khỏi tập nhãn quan sát gốc và lưu lý do. Với <code>001</code>, chỉ tốc độ được đánh dấu nội suy. Số GO-MO đã nội suy có trạng thái riêng và được che trong lần thử đầu để tránh dùng lại số nội suy làm tín hiệu.</td></tr>
+        <tr><th scope="row">Tốc độ ngoài phạm vi đo</th><td>Metadata nguồn xác nhận điểm đo không cung cấp tốc độ. Nếu bằng chứng chưa đủ, đánh dấu khả năng đo chưa rõ.</td><td><code>speed=NULL</code>, kèm trạng thái khả năng đo. Điều kiện khôi phục tốc độ chỉ áp dụng cho cảm biến đã xác minh có đo.</td></tr>
+        <tr><th scope="row">Tốc độ 0 chưa xác minh</th><td>Cảm biến có đo tốc độ nhưng chưa rõ ý nghĩa số 0. Khi lưu lượng hợp lệ bằng 0, tốc độ trung bình của xe qua điểm có thể không xác định. Khi vẫn có xe, số 0 cần kiểm tra với quy ước nguồn.</td><td>Giữ số gốc để truy vết. Mặc định đặt <code>observed_mask=0</code> cho kênh tốc độ đến khi có bằng chứng. Số 0 bị nguồn chèn thay cho mẫu thiếu cần log hoặc cờ nguồn để phân giải.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="detail">Bước Hive Data Preparation tạo lưới 15 phút theo lịch báo cáo và thời gian hiệu lực của từng cảm biến, rồi gắn trạng thái theo bảng trên. Với dữ liệu trực tuyến, ghi <code>event_time</code>, <code>ingest_time</code>, mã phiên và số thứ tự nếu có. Khi gộp dữ liệu phút lên khung 15 phút, lưu số mẫu hợp lệ trên số mẫu dự kiến theo từng chỉ số và gắn trạng thái nếu thiếu mẫu. Với CSV GO-MO dùng giờ địa phương Madrid, tách các khung giờ đổi giờ mùa hè bị mơ hồ khỏi phép đếm thiếu mẫu khi chưa có độ lệch UTC để phân giải.</p>
+</section>
+
+<section aria-labelledby="scale-heading" class="detail">
+  <h2 id="scale-heading">Chuẩn hóa theo cảm biến và chỉ số</h2>
+  <p>Khi chuẩn bị tensor cho Graph WaveNet trong PyTorch, tính trung bình và độ lệch chuẩn riêng cho từng cặp <code>(sensor_id, chỉ số)</code> từ mẫu hợp lệ, quan sát gốc trong tập train. Giữ cùng tham số cho validation, test và vận hành. Lưu scaler theo phiên bản cùng mô hình và hoàn nguyên số khôi phục về đơn vị gốc bằng tham số của đúng cảm biến.</p>
+  <code class="formula">z = (x − μ) / σ &nbsp;·&nbsp; x̂ = ẑ × σ + μ</code>
+  <p>Ví dụ, một cảm biến có μ = 600 và σ = 200 xe/giờ. Mẫu lưu lượng 0 hợp lệ thành <code>(z=-3, mask=1)</code>. Mẫu thiếu có thể đưa vào tensor dưới dạng <code>(z=0, mask=0)</code>, trong đó 0 là giá trị đệm sau chuẩn hóa. Đưa mặt nạ vào kênh đầu vào và loại nhãn thiếu khỏi hàm mất mát và chỉ số đánh giá.</p>
+  <p>Mã Graph WaveNet gốc dùng một bộ tham số chuẩn hóa chung trong <code>util.py</code> và truyền <code>null_val=0.0</code> vào hàm sai số trong <code>engine.py</code>. Khi tích hợp, thay cả hai bằng scaler theo từng cảm biến và mặt nạ nhãn tường minh. Tính MAE hoặc RMSE trên nhãn hợp lệ, kể cả lưu lượng 0.</p>
+  <p>Với chỉ số hằng và có đủ mẫu hợp lệ, dùng quy tắc <code>σ=1</code> có ghi trạng thái. Với quá ít mẫu hợp lệ, giữ kết quả chưa khôi phục hoặc dùng phương án dự phòng đã kiểm thử có ghi rõ nguồn. Giá trị đệm trong tensor luôn đi kèm mặt nạ gốc.</p>
+</section>
+
+<section aria-labelledby="repair-heading" class="detail">
+  <h2 id="repair-heading">Khôi phục số đo và đưa kết quả về Hive/Pig</h2>
+  <ol>
+    <li><strong>Huấn luyện để điền lỗ trống trong cửa sổ đã đóng.</strong> Mô hình PyTorch giữ trục thời gian qua từng lớp tích chập, residual và skip. Hai hướng được căn về cùng mốc trước tầng <code>Conv2d</code> kích thước <code>1 × 1</code>. Đầu ra có dạng <code>[B, K, N, T]</code>, lần lượt là số cửa sổ, số chỉ số cần khôi phục, số cảm biến và số mốc 15 phút trong cửa sổ đầu vào. Mặc định <code>K=2</code> cho lưu lượng và độ chiếm dụng. Hàm MAE chỉ tính trên phép đo gốc bị che chủ động, kể cả số 0 hợp lệ. Chia train, validation và test theo thời gian, với mỗi cửa sổ nằm trọn trong tập của nó. <a href="M05/graph_wavenet.py">Mã mô hình PyTorch</a>.</li>
+    <li><strong>Công bố bảng ORC nén Snappy trên HDFS theo cảm biến, thời điểm và chỉ số.</strong> Lưu giá trị gốc, giá trị khôi phục, trạng thái, lý do, phiên bản mô hình và mốc chốt dữ liệu. Chỉ điền khi chỉ số được hỗ trợ, khoảng trống nằm trong phạm vi đã kiểm thử, có đủ tín hiệu lân cận và kết quả qua kiểm tra miền giá trị. Khi số đo gốc đến trễ, ưu tiên số đo đó trong lần xử lý lại và tăng phiên bản dữ liệu tương ứng.</li>
+    <li><strong>Đo tác động lên phân tích gốc.</strong> Hive/Pig ghép bảng bổ sung theo đầu vào Plan Analytics đã chốt để tính chuỗi và tổng ước tính, kèm tỷ lệ được khôi phục. Bước đối chiếu dùng cùng manifest để kiểm tra phần quan sát gốc và phần ước tính. Chỉ tiêu ùn tắc hiện hành của Pig yêu cầu tốc độ và độ chiếm dụng gốc, nên kết quả sử dụng số điền cần quy tắc và nhãn riêng.</li>
+  </ol>
+</section>
+
+<section aria-labelledby="speed-heading" class="detail">
+  <h2 id="speed-heading">Cải thiện dữ liệu tốc độ</h2>
+  <p>Quét 484.701.251 dòng CSV cục bộ giai đoạn 2022–2024 cho thấy toàn bộ 440.746.324 dòng của 4.401 cảm biến URB có tốc độ bằng 0, chiếm 99,31% tổng số dòng tốc độ 0. Trên toàn bộ dữ liệu, 416 cảm biến có ít nhất một tốc độ dương kèm cờ <code>N</code> và bit nội suy tốc độ bằng 0, gồm 291 M30 và 125 thuộc nhóm <code>other</code>. Đây là số cảm biến có bằng chứng về khả năng đo, cần kiểm tra thêm độ phủ theo từng giai đoạn.</p>
+  <ol>
+    <li><strong>Lập hồ sơ đo tốc độ theo cảm biến và giai đoạn.</strong> Xác nhận với metadata nguồn, thống kê độ phủ tốc độ gốc, số ngày có tốc độ dương, tỷ lệ 0 theo tình trạng lưu lượng và chuỗi thiếu liên tiếp. Kiểm tra từng ID M30 và <code>other</code>. Chỉ dùng thông tin đã có trong tập train để chọn cảm biến và đặt ngưỡng độ phủ cho thử nghiệm.</li>
+    <li><strong>Khôi phục thiếu ngắn hạn ở điểm có bằng chứng đo.</strong> Thử trước với lưu lượng và độ chiếm dụng. Với tốc độ, chỉ thử tại các cảm biến có đủ tốc độ gốc và ưu tiên các khoảng trống ngắn trong giai đoạn thiết bị hoạt động. Các tuyến chưa có phép đo tốc độ cần nguồn đo độc lập nếu muốn bổ sung tốc độ, ghép theo đoạn đường, chiều và thời gian.</li>
+    <li><strong>Kiểm thử mất gói trên dữ liệu có số đo thật.</strong> Che 1, 2 và 4 mốc liên tiếp trong tập test, gồm cả trường hợp nhiều cảm biến lân cận cùng thiếu. So sánh với nội suy tuyến tính trên cùng cửa sổ đã đóng. Đo MAE theo độ dài khoảng trống, tỷ lệ đủ điều kiện khôi phục và độ lệch của tổng lưu lượng theo giờ.</li>
+  </ol>
+</section>
+
+<footer>
+  <p>Nguồn <a href="M01/README.md">hồ sơ M01 và tài liệu GO-MO</a> · <a href="M05/clean.hql">quy tắc làm sạch M05</a> · <a href="M06/pig/README.md">tài liệu tốc độ Madrid</a> · <a href="M07/README.md">lịch Oozie</a> · Wu và cộng sự, IJCAI 2019, DOI 10.24963/ijcai.2019/264.</p>
+</footer>
+</main>
+</body>
+</html>

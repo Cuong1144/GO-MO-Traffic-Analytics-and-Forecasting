@@ -1,0 +1,33 @@
+<workflow-app name="gomo-m00-recovery" xmlns="uri:oozie:workflow:0.5">
+  <start to="probe-recovery"/>
+  <action name="probe-recovery">
+    <shell xmlns="uri:oozie:shell-action:1.0">
+      <resource-manager>${resourceManager}</resource-manager>
+      <name-node>${nameNode}</name-node>
+      <configuration>
+        <property><name>oozie.launcher.memory.mb</name><value>${launcherMemoryMb}</value></property>
+        <property><name>oozie.launcher.vcores</name><value>1</value></property>
+        <property><name>oozie.launcher.java.opts</name><value>-Xmx256m -XX:ActiveProcessorCount=1</value></property>
+        <property><name>oozie.launcher.max.attempts</name><value>1</value></property>
+      </configuration>
+      <exec>/usr/bin/timeout</exec>
+      <argument>--kill-after=5s</argument>
+      <argument>${timeLimitSeconds}s</argument>
+      <argument>/bin/bash</argument>
+      <argument>action.sh</argument>
+      <argument>${runtimePython}</argument>
+      <argument>${checkpoint}</argument>
+      <argument>${checkpointSha256}</argument>
+      <argument>${staging}</argument>
+      <argument>${timeLimitSeconds}</argument>
+      <file>${app}/action.sh#action.sh</file>
+      <file>${app}/env.sh#env.sh</file>
+      <file>${app}/probe.py#probe.py</file>
+      <file>${app}/graph_wavenet.py#graph_wavenet.py</file>
+    </shell>
+    <ok to="done"/>
+    <error to="failed"/>
+  </action>
+  <kill name="failed"><message>Recovery probe failed: ${wf:errorMessage(wf:lastErrorNode())}</message></kill>
+  <end name="done"/>
+</workflow-app>

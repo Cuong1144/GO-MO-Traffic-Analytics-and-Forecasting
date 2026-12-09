@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Luồng dữ liệu GO-MO</title>
+<style>
+  :root {
+    color-scheme: light;
+    --paper: #f7f9fb;
+    --white: #fff;
+    --ink: #172837;
+    --muted: #40586b;
+    --rule: #cbd7e1;
+    --store: #e9f1f7;
+    --accent: #8a4021;
+    --accent-bg: #faeee7;
+    --link: #245b84;
+    font: 16px/1.6 "Segoe UI", Arial, sans-serif;
+    color: var(--ink);
+    background: var(--paper);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  main { max-width: 1312px; margin-inline: auto; padding: 52px clamp(16px, 4vw, 56px) 64px; }
+  header { border-bottom: 1px solid var(--rule); padding-bottom: 26px; }
+  h1, h2, p { margin: 0; }
+  h1 { font: 400 clamp(43px, 6vw, 76px)/1.04 Georgia, serif; letter-spacing: -.05em; }
+  h2 { font-size: clamp(23px, 3vw, 31px); letter-spacing: -.03em; line-height: 1.25; }
+  header p { max-width: 66ch; margin-top: 14px; color: var(--muted); font-size: 18px; }
+  section { margin-top: 34px; }
+  section > p, figcaption { margin: 10px 0 14px; color: var(--muted); }
+  figure { margin: 18px 0 0; }
+  .scroll { overflow-x: auto; border: 1px solid var(--rule); border-radius: 6px; }
+  .scroll:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; }
+  svg { display: block; width: 100%; min-width: 1200px; height: auto; background: var(--white); }
+  .node { fill: var(--white); }
+  .store { fill: var(--store); }
+  .focus { fill: var(--accent-bg); }
+  svg text { fill: var(--ink); }
+  .name { font-size: 17px; font-weight: 650; }
+  .sub { font-size: 14px; fill: var(--muted); }
+  .tech, code { font: 13px/1.5 Consolas, "Courier New", monospace; }
+  .tech { fill: var(--link); }
+  .phase { fill: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: 1px; }
+  .legend { font-size: 13px; fill: var(--muted); }
+  figcaption { font-size: 14px; }
+  table { width: 100%; min-width: 670px; border-collapse: collapse; background: var(--white); }
+  th, td { text-align: left; vertical-align: top; padding: 12px 16px; border-bottom: 1px solid var(--rule); }
+  thead th { background: var(--store); }
+  tr:last-child td, tbody tr:last-child th { border-bottom: 0; }
+  tbody th { width: 14%; font-weight: 650; }
+  .example { margin-top: 18px; padding: 20px 22px; border-left: 3px solid var(--accent); background: var(--accent-bg); }
+  .example p { margin-top: 6px; }
+  a { color: var(--link); text-underline-offset: .18em; }
+  @media print {
+    main { padding: 0; }
+    svg { min-width: 0; }
+    figure, tr, .example { break-inside: avoid; }
+    .scroll { overflow: visible; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Luồng dữ liệu GO-MO</h1>
+    <p>Từ bản ghi giao thông và danh mục cảm biến đến báo cáo theo giờ, dự báo 3 giờ và dashboard trực tiếp.</p>
+  </header>
+
+  <section aria-labelledby="batch-heading">
+    <h2 id="batch-heading">Xử lý theo giờ và lưu kết quả</h2>
+    <figure>
+      <div class="scroll" tabindex="0" aria-label="Sơ đồ xử lý theo giờ, có thể cuộn ngang">
+        <svg viewBox="0 0 1200 448" role="img" aria-labelledby="luong-du-lieu-go-mo-title luong-du-lieu-go-mo-desc">
+          <title id="luong-du-lieu-go-mo-title">Luồng xử lý lô theo giờ</title>
+          <desc id="luong-du-lieu-go-mo-desc">Flume và Sqoop đưa các nguồn CSV vào Raw trên HDFS. M05 làm sạch và ghép dữ liệu. Plan Analytics chọn Clean và có thể ghép ô từ M09 trước khi Hive và Pig phân tích, rồi M08 đối chiếu và lưu kết quả.</desc>
+          <defs>
+            <marker id="batch-arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto">
+              <path d="M0 0 L8 4 L0 8 Z" fill="#40586b"/>
+            </marker>
+          </defs>
+          <path d="M28 62 H1176 M28 405 H1176" stroke="#cbd7e1" fill="none"/>
+          <text x="28" y="47" class="phase">TIẾP NHẬN</text>
+          <text x="228" y="47" class="phase">LƯU THÔ</text>
+          <text x="412" y="47" class="phase">LÀM SẠCH</text>
+          <text x="604" y="47" class="phase">CHỐT ĐẦU VÀO</text>
+          <text x="828" y="47" class="phase">PHÂN TÍCH</text>
+          <text x="1028" y="47" class="phase">LƯU KẾT QUẢ</text>
+          <g fill="none" stroke="#40586b" stroke-width="1.6">
+            <path d="M188 140 H200 Q208 140 208 148 V184 Q208 192 216 192 H228" marker-end="url(#batch-arrow)"/>
+            <path d="M188 272 H200 Q208 272 208 264 V228 Q208 220 216 220 H228" marker-end="url(#batch-arrow)"/>
+            <line x1="376" y1="206" x2="412" y2="206" marker-end="url(#batch-arrow)"/>
+            <line x1="564" y1="206" x2="604" y2="206" marker-end="url(#batch-arrow)"/>
+            <path d="M788 192 H800 Q808 192 808 184 V148 Q808 140 816 140 H828" marker-end="url(#batch-arrow)"/>
+            <path d="M788 220 H800 Q808 220 808 228 V264 Q808 272 816 272 H828" marker-end="url(#batch-arrow)"/>
+            <path d="M984 140 H998 Q1006 140 1006 148 V184 Q1006 192 1014 192 H1028" marker-end="url(#batch-arrow)"/>
+            <path d="M984 272 H998 Q1006 272 1006 264 V228 Q1006 220 1014 220 H1028" marker-end="url(#batch-arrow)"/>
+            <line x1="488" y1="246" x2="488" y2="310" stroke-dasharray="5 4" marker-end="url(#batch-arrow)"/>
+            <path d="M628 350 H688 Q696 350 696 342 V246" stroke-dasharray="5 4" marker-end="url(#batch-arrow)"/>
+          </g>
+
+          <g>
+            <rect x="28" y="100" width="160" height="80" rx="6" class="node" stroke="#869eaf"/>
+            <text x="40" y="125" class="tech">M02 · FLUME</text>
+            <text x="40" y="148" class="name">Traffic CSV</text>
+            <text x="40" y="168" class="sub">SpoolDir → HDFS</text>
+          </g>
+          <g>
+            <rect x="28" y="232" width="160" height="80" rx="6" class="node" stroke="#869eaf"/>
+            <text x="40" y="257" class="tech">M03 · SQOOP</text>
+            <text x="40" y="280" class="name">Sensors CSV</text>
+            <text x="40" y="300" class="sub">Nhập qua MySQL</text>
+          </g>
+          <g>
+            <rect x="228" y="166" width="148" height="80" rx="6" class="store" stroke="#869eaf"/>
+            <text x="240" y="191" class="tech">M04 · /gomo/raw</text>
+            <text x="240" y="214" class="name">Raw CSV</text>
+            <text x="240" y="234" class="sub">Giờ / snapshot</text>
+          </g>
+          <g>
+            <rect x="412" y="166" width="152" height="80" rx="6" class="focus" stroke="#8a4021"/>
+            <text x="424" y="191" class="tech">M05 · HIVE/TEZ</text>
+            <text x="424" y="214" class="name">Clean ORC</text>
+            <text x="424" y="234" class="tech">_CLEAN_READY</text>
+          </g>
+          <g>
+            <rect x="604" y="166" width="184" height="80" rx="6" class="node" stroke="#869eaf"/>
+            <text x="616" y="191" class="tech">M07 / M06</text>
+            <text x="616" y="214" class="name">Plan Analytics</text>
+            <text x="616" y="234" class="sub">ORC và manifest chung</text>
+          </g>
+          <g>
+            <rect x="428" y="310" width="200" height="80" rx="6" class="node" stroke="#869eaf" stroke-dasharray="5 4"/>
+            <text x="440" y="335" class="tech">M09 · GRAPH WAVENET</text>
+            <text x="440" y="358" class="name">Khôi phục số đo</text>
+            <text x="440" y="378" class="tech">_RECOVERED_READY</text>
+          </g>
+          <g>
+            <rect x="828" y="100" width="156" height="80" rx="6" class="node" stroke="#869eaf"/>
+            <text x="840" y="125" class="tech">M06.A · TEZ</text>
+            <text x="840" y="148" class="name">Hive</text>
+            <text x="840" y="168" class="sub">Giờ, ngày, vị trí</text>
+          </g>
+          <g>
+            <rect x="828" y="232" width="156" height="80" rx="6" class="node" stroke="#869eaf"/>
+            <text x="840" y="257" class="tech">M06.B · TEZ</text>
+            <text x="840" y="280" class="name">Pig</text>
+            <text x="840" y="300" class="sub">Chuỗi và bất thường</text>
+          </g>
+          <g>
+            <rect x="1028" y="166" width="148" height="80" rx="6" class="store" stroke="#869eaf"/>
+            <text x="1040" y="191" class="tech">M08 · HDFS</text>
+            <text x="1040" y="214" class="name">Đối chiếu, lưu</text>
+            <text x="1040" y="234" class="sub">Bản lưu theo lượt</text>
+          </g>
+          <line x1="28" y1="427" x2="52" y2="427" stroke="#40586b" stroke-width="1.6"/>
+          <text x="60" y="432" class="legend">Đường bàn giao dữ liệu</text>
+          <line x1="228" y1="427" x2="252" y2="427" stroke="#40586b" stroke-width="1.6" stroke-dasharray="5 4"/>
+          <text x="260" y="432" class="legend">Nhánh M09 tùy chọn</text>
+        </svg>
+      </div>
+      <figcaption>M07 (Oozie) chờ <code>_READY</code> của giờ đã đóng, xác minh Clean rồi chốt đầu vào trước khi tách Hive/Pig. M08 bắt đầu sau khi cả hai nhánh hoàn tất. <a href="M07/workflow.xml">Workflow M07</a> · <a href="M08/README.md">Đối chiếu M08</a></figcaption>
+    </figure>
+
+    <div class="scroll" tabindex="0" aria-label="Bảng chuyển hóa dữ liệu, có thể cuộn ngang">
+      <table>
+        <thead><tr><th scope="col">Công đoạn</th><th scope="col">Dữ liệu di chuyển</th><th scope="col">Dữ liệu thay đổi</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">M02–M04</th><td>Traffic đi qua SpoolDir và File Channel của Flume đến HDFS. Sensors đi qua MySQL và Sqoop đến HDFS. Hive đăng ký bảng ngoài trên các tệp Raw.</td><td>Traffic được chia tệp theo giờ Madrid. Sensors được đóng phiên bản theo <code>snapshot_id</code>. Raw giữ các trường CSV ở dạng chuỗi, kể cả mã <code>010</code>.</td></tr>
+          <tr><th scope="row">M05</th><td><code>gomo_raw.traffic</code> và một snapshot Sensors → Hive/Tez → ORC Snappy trong <code>/gomo/clean</code>.</td><td>Ép kiểu, loại khóa lỗi và dòng trùng, đưa số đo sai miền về NULL, giữ số 0 hợp lệ. LEFT JOIN theo ID thêm tên, vị trí và thông tin cảm biến. Mỗi khóa hợp lệ có tối đa một dòng. Thống kê chất lượng được ghi theo giờ.</td></tr>
+          <tr><th scope="row">M09</th><td>Clean đã xác minh và hồ sơ cảm biến → lưới 15 phút và mặt nạ quan sát → Graph WaveNet → <code>/gomo/recovered</code>.</td><td>Ước tính các ô lịch sử đủ điều kiện của lưu lượng và độ chiếm dụng. ORC ghi phiên bản Clean, phiên bản mô hình và lý do điền. M06 đọc tốc độ từ Clean.</td></tr>
+          <tr><th scope="row">M06–M08</th><td>Clean và bản Recovered hợp lệ nếu có → ORC chung theo lượt → Hive/Pig → <code>/gomo/results/archive</code>.</td><td>Chọn giá trị theo từng chỉ số và ghi nguồn. Hive tổng hợp theo giờ, ngày, vị trí và giờ cao điểm. Pig phân tích biến động, bất thường, mức giao thông và dấu hiệu ùn tắc. M08 đối chiếu tổng lưu lượng theo giờ, độ phủ và checksum trước khi lưu.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Oozie kiểm tra lịch mỗi 15 phút theo giờ Madrid. Dấu <code>_READY</code> dùng khóa UTC và trỏ đến phân vùng Raw giờ Madrid. Khi nhánh M09 tắt, thiếu ngữ cảnh hoặc không có bản công bố hợp lệ đúng hạn, Plan Analytics dùng Clean đã xác minh. <a href="M07/coordinator.xml">Lịch M07</a> · <a href="M07/README.md">Quy tắc chọn dữ liệu</a></p>
+    <p>M01 mô tả schema và lập hồ sơ khả năng đo. M03 gắn hồ sơ với snapshot để M09 kiểm tra điều kiện khôi phục. M00 cung cấp môi trường Hadoop, YARN và các dịch vụ xử lý. <a href="M01/README.md">M01</a> · <a href="M03/README.md">M03</a> · <a href="M05/README.md">M05</a> · <a href="M09/README.md">M09</a> · <a href="M06/README.md">M06</a></p>
+  </section>
+
+  <section aria-labelledby="live-heading">
+    <h2 id="live-heading">Dự báo và thống kê trực tiếp</h2>
+    <figure>
+      <div class="scroll" tabindex="0" aria-label="Sơ đồ dự báo và thống kê trực tiếp, có thể cuộn ngang">
+        <svg viewBox="0 0 1200 340" role="img" aria-labelledby="luong-du-lieu-go-mo-live-title luong-du-lieu-go-mo-live-desc">
+          <title id="luong-du-lieu-go-mo-live-title">Hai đầu vào của dashboard M11</title>
+          <desc id="luong-du-lieu-go-mo-live-desc">M11 đọc độc lập các lô phút của M02 và ORC dự báo do M10 sinh từ Clean, sau đó tính thống kê và phục vụ SQLite, API và dashboard.</desc>
+          <defs>
+            <marker id="live-arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto">
+              <path d="M0 0 L8 4 L0 8 Z" fill="#40586b"/>
+            </marker>
+          </defs>
+          <text x="28" y="46" class="phase">SỐ ĐO THEO PHÚT</text>
+          <text x="28" y="198" class="phase">DỰ BÁO TỪ CLEAN</text>
+          <path d="M28 62 H824 M28 214 H824" stroke="#cbd7e1" fill="none"/>
+          <g fill="none" stroke="#40586b" stroke-width="1.6">
+            <line x1="248" y1="116" x2="304" y2="116" marker-end="url(#live-arrow)"/>
+            <path d="M524 116 H850 Q858 116 858 124 V144 Q858 152 866 152 H900" marker-end="url(#live-arrow)"/>
+            <line x1="248" y1="268" x2="304" y2="268" marker-end="url(#live-arrow)"/>
+            <line x1="524" y1="268" x2="580" y2="268" marker-end="url(#live-arrow)"/>
+            <path d="M824 268 H866 Q874 268 874 260 V192 Q874 184 882 184 H900" marker-end="url(#live-arrow)"/>
+          </g>
+          <g>
+            <rect x="28" y="76" width="220" height="80" rx="6" class="node" stroke="#869eaf"/>
+            <text x="42" y="101" class="tech">M02 · TRÌNH MÔ PHỎNG</text>
+            <text x="42" y="124" class="name">Lô số đo theo phút</text>
+            <text x="42" y="144" class="sub">Một dòng mỗi cảm biến</text>
+          </g>
+          <g>
+            <rect x="304" y="76" width="220" height="80" rx="6" class="store" stroke="#869eaf"/>
+            <text x="318" y="101" class="tech">HDFS</text>
+            <text x="318" y="124" class="name">CSV đã ghi xong</text>
+            <text x="318" y="144" class="tech">minute-ready/*.json</text>
+          </g>
+          <g>
+            <rect x="28" y="228" width="220" height="80" rx="6" class="store" stroke="#869eaf"/>
+            <text x="42" y="253" class="tech">M05 / M07</text>
+            <text x="42" y="276" class="name">Clean đã xác minh</text>
+            <text x="42" y="296" class="tech">_CLEAN_READY</text>
+          </g>
+          <g>
+            <rect x="304" y="228" width="220" height="80" rx="6" class="focus" stroke="#8a4021"/>
+            <text x="318" y="253" class="tech">M10 · SPARSEGWN-STID</text>
+            <text x="318" y="276" class="name">Dự báo 12 mốc</text>
+            <text x="318" y="296" class="sub">Từ +15 phút đến +3 giờ</text>
+          </g>
+          <g>
+            <rect x="580" y="228" width="244" height="80" rx="6" class="store" stroke="#869eaf"/>
+            <text x="594" y="253" class="tech">HDFS / HIVE</text>
+            <text x="594" y="276" class="name">Forecast ORC</text>
+            <text x="594" y="296" class="tech">_FORECAST_READY</text>
+          </g>
+          <g>
+            <rect x="900" y="120" width="272" height="96" rx="6" class="node" stroke="#869eaf"/>
+            <text x="916" y="148" class="tech">M11 · SQLITE / API</text>
+            <text x="916" y="174" class="name">Dashboard giao thông</text>
+            <text x="916" y="197" class="sub">Thống kê toàn mạng và từng cảm biến</text>
+          </g>
+        </svg>
+      </div>
+      <figcaption>M10 nhận 12 mốc Clean cách nhau 15 phút để dự báo lưu lượng và độ chiếm dụng. Ca nghiệm thu gọi M10 bằng lệnh riêng. <code>M07/workflow.xml</code> hiện chưa có action gọi M10. <a href="M10/README.md">Hợp đồng M10</a> · <a href="M07/workflow.xml">Workflow M07</a></figcaption>
+    </figure>
+    <p>M11 xác minh hai nguồn độc lập. Lô phút cập nhật số đo gần nhất, độ phủ và thống kê trong ngày. Forecast cập nhật giá trị theo chân trời dự báo. Dashboard đọc SQLite và tự làm mới sau mỗi hai giây. Khi chạy mô phỏng ở chế độ có phát Flume, M02 còn lấy trung bình từng 15 phút cho mỗi cảm biến và gửi các mẫu này vào luồng theo giờ. <a href="M11/README.md">Luồng M11</a> · <a href="M02/simulate_sensors.py">Mã mô phỏng M02</a></p>
+  </section>
+
+  <section aria-labelledby="example-heading">
+    <h2 id="example-heading">Một mẫu 15 phút đi qua pipeline</h2>
+    <div class="example">
+      <strong>Ví dụ minh họa cho cảm biến 1001 lúc 03:15 giờ Madrid</strong>
+      <p>Raw giữ ô lưu lượng <code>"1200"</code> và cờ <code>"010"</code>. Clean chuyển lưu lượng thành số 1.200 xe/giờ, giữ cờ chuỗi và bổ sung thông tin vị trí từ Sensors. <code>010</code> cho biết độ chiếm dụng đã được nội suy ở nguồn. Khi mẫu lưu lượng được đưa vào tổng hợp M06, nó đóng góp <strong>1.200 × 0,25 = 300 lượt xe</strong> cho giờ 03. <a href="M01/README.md">Từ điển dữ liệu</a> · <a href="M06/README.md">Cách tổng hợp</a></p>
+    </div>
+    <p>Trong ca nghiệm thu thực, M07 chọn hai giờ Clean 02–03 với 35.344 khóa để phân tích. Ca dự báo riêng dùng mốc chốt 03:45 và tạo 53.268 dòng cho 4.439 cảm biến ở 12 mốc từ 04:00 đến 06:45. <a href="tests/runtime/m07_coordination_20261208/README.md">Nghiệm thu M07</a> · <a href="tests/runtime/m10_forecast_20261209/cluster-pass/acceptance.json">Nghiệm thu M10</a></p>
+  </section>
+</main>
+</body>
+</html>
