@@ -150,7 +150,13 @@ def read_forecast(marker):
     identity = manifest["identity"]
     forecast_id = digest(encoded(identity))
     location = f"{parent}/data"
-    if (manifest["schema_version"] != 1 or manifest["status"] != "published"
+    if manifest["schema_version"] == 2:
+        from M16.protocol import validate
+        validate(identity)
+        if (manifest["clean_as_of"] != identity["clean_as_of"]
+                or manifest["sensors_with_history"] != identity["sensors_with_history"]):
+            raise ValueError("Inconsistent stream forecast manifest")
+    if (manifest["schema_version"] not in (1, 2) or manifest["status"] != "published"
             or manifest["forecast_id"] != forecast_id or not parent.endswith(f"/forecast_id={forecast_id}")
             or manifest["orc_location"] != location or not VERSION.fullmatch(identity["checkpoint_sha256"])
             or dfs("-cat", marker).strip() != digest(content).encode()):

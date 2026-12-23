@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GO-MO · Pipeline tổng với Kafka và Hadoop</title>
+<style>
+  :root { color-scheme: dark; background: #17191e; font-family: "Segoe UI", Arial, sans-serif }
+  * { box-sizing: border-box }
+  body, figure { margin: 0 }
+  figure { overflow-x: auto }
+  svg { display: block; margin: auto; width: 100%; max-width: 1984px; min-width: 1200px; height: auto }
+  svg text { font-family: "Segoe UI", Arial, sans-serif; fill: #f1f3f5; }
+  svg .node text, svg .line-label text { text-anchor: middle; }
+  svg .node-name { font-size: 23px; font-weight: 700; }
+  svg .sub { font-size: 18px; fill: #c8ceda; }
+  svg .node rect { stroke-width: 1.6; }
+  svg .source rect { fill: #042847; stroke: #274660; }
+  svg .source text { fill: #a2d5ff; }
+  svg .coordinator rect { fill: #403d43; stroke: #ef5b56; }
+  svg .compute rect { fill: #354143; stroke: #21a083; }
+  svg .clean-store rect { fill: #383d47; stroke: #618bff; }
+  svg .oozie rect { fill: #3f3e39; stroke: #e3a050; stroke-dasharray: 4 4; }
+  svg .repair-step rect { fill: #373140; stroke: #927eb0; }
+  svg .repair-focus rect { fill: #392c52; stroke: #c4a8ff; stroke-width: 2; }
+  svg .repair-focus .node-name { fill: #e1d1ff; }
+  svg .connector { fill: none; stroke: #9aa4ad; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  svg .control-flow { stroke-dasharray: 5 4; }
+  svg .repair-flow { stroke: #bea7f9; }
+  svg .repair-label { font-size: 16px; fill: #c8ceda; }
+  svg .line-label rect { fill: #051724; stroke: #315572; stroke-width: 1.4; }
+  svg .line-label text { fill: #a2d5ff; font-size: 19px; font-weight: 600; }
+  svg .lane { stroke-width: 1; }
+  svg .lane-base { fill: #1b2028; stroke: #303d4e; }
+  svg .lane-repair { fill: #221d2d; stroke: #443955; }
+  svg .lane-label { font-size: 15px; font-weight: 700; letter-spacing: .06em; fill: #b4c6d9; }
+  svg .repair-lane-label { fill: #d2c0f5; }
+  svg .repair-coordinator rect { fill: #352944; stroke: #a28aca; stroke-dasharray: 4 4; }
+  svg .ready-label rect { fill: #261d37; stroke: #79639d; }
+  svg .ready-label text { fill: #e2d4ff; font-size: 17px; }
+  svg .ready-label .short-ready { font-size: 13.5px; }
+  svg .kafka rect { fill: #342f25; stroke: #eda953; stroke-width: 2 }
+  svg .kafka .node-name { fill: #ffdaa0 }
+  svg .stream { fill: #192329; stroke: #2a484d }
+  svg .stream-title { fill: #9bdfd3 }
+  svg .lane-label { font-size: 17px }
+  svg .monitor rect { fill: #1c232c; stroke: #536578; stroke-dasharray: 6 5 }
+  svg .monitor .node-name { fill: #c5d8ed }
+  svg .note { font-size: 18px; fill: #b4c6d9 }
+  @page { size: A3 portrait; margin: 6mm }
+  @media print {
+    figure { overflow: visible }
+    svg { min-width: 0; width: 100%; height: auto }
+    body { print-color-adjust: exact; -webkit-print-color-adjust: exact }
+  }
+</style>
+</head>
+<body>
+<main>
+<figure tabindex="0" aria-label="Pipeline tổng GO-MO, cuộn ngang trên màn hình nhỏ">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1984 2736" role="img" aria-labelledby="pipeline-go-mo-lambda-title pipeline-go-mo-lambda-desc">
+    <title id="pipeline-go-mo-lambda-title">Pipeline tổng GO-MO với Kafka và Hadoop</title>
+    <desc id="pipeline-go-mo-lambda-desc">Kafka cấp số đo cho nhánh Hadoop do Oozie điều phối và nhánh trực tiếp, nơi M11 nhận thống kê từng phút cùng dự báo của SparseGWN-STID mỗi khi chốt cửa sổ 15 phút.</desc>
+    <defs>
+        <marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="12" refX="8.5" refY="6" orient="auto"><path d="M2 1 8 6 2 11" fill="none" stroke="#9aa4ad" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+        <marker id="arrow-repair" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="12" refX="8.5" refY="6" orient="auto"><path d="M2 1 8 6 2 11" fill="none" stroke="#bea7f9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+      </defs>
+    <rect width="1984" height="2736" fill="#17191e"/>
+<rect class="lane lane-base" x="24" y="1252" width="556" height="1396" rx="18"/>
+      <rect class="lane lane-repair" x="608" y="1388" width="488" height="636" rx="18"/>
+      <text class="lane-label" x="48" y="1286">M07 · OOZIE WORKFLOW</text>
+      <text class="lane-label repair-lane-label" x="642" y="1422">M09 · SUB-WORKFLOW KHÔI PHỤC</text>
+    <rect class="lane lane-base" x="24" y="504" width="1072" height="736" rx="18"/>
+    <text class="lane-label " x="48" y="538">BATCH LAYER · XỬ LÝ THEO LÔ</text>
+    <rect class="lane stream" x="1120" y="504" width="840" height="1428" rx="18"/>
+    <text class="lane-label stream-title" x="1144" y="538">SPEED LAYER · XỬ LÝ TỨC THỜI</text>
+    <rect class="lane lane-base" x="1120" y="1960" width="840" height="696" rx="18"/>
+    <text class="lane-label " x="1144" y="1994">SERVING LAYER</text>
+    <text class="lane-label" x="608" y="2100">LƯU DỰ BÁO ĐỘC LẬP</text>
+    <text class="lane-label" x="1952" y="56" text-anchor="end">GO-MO · KIẾN TRÚC LAMBDA ĐỀ XUẤT</text>
+    <text class="note" x="1952" y="90" text-anchor="end">Kafka · Hadoop · SparseGWN-STID</text>
+    <text class="note" x="32" y="2710">M00 · Hạ tầng Hadoop và PyTorch</text>
+    <text class="note" x="992" y="2710" text-anchor="middle">G01–G07 · Nhóm đọc Kafka độc lập</text>
+    <text class="note" x="1952" y="2710" text-anchor="end">M17 · Giám sát độ trễ, độ phủ và tiến độ đọc</text>
+    <g class="connector" marker-end="url(#arrow)">
+      <path data-from="cleaning" data-to="clean" d="M336 1100 V1140"/>
+      </g>
+      <g class="connector control-flow" marker-end="url(#arrow)">
+        <path data-from="clean" data-to="verify-clean" d="M336 1224 V1304"/>
+        <path data-from="verify-clean" data-to="recovery-decision" d="M336 1380 V1440"/>
+        <path data-from="recovery-decision" data-to="plan-analytics" d="M300 1516 V1932"/>
+        <path data-from="recovery-workflow" data-to="plan-analytics" data-transition="error" d="M684 1492 H566 Q558 1492 558 1500 V1884 Q558 1892 550 1892 H448 Q440 1892 440 1900 V1932"/>
+        <path data-from="plan-analytics" data-to="fork" d="M336 2012 V2044"/>
+        <path data-from="fork" data-to="hive" d="M286 2120 V2138 Q286 2146 278 2146 H169 Q161 2146 161 2154 V2192"/>
+        <path data-from="fork" data-to="pig" d="M386 2120 V2192"/>
+        <path data-from="hive" data-to="join" d="M161 2268 V2286 Q161 2294 169 2294 H266 Q274 2294 274 2302 V2328"/>
+        <path data-from="pig" data-to="join" d="M429 2268 V2286 Q429 2294 421 2294 H404 Q396 2294 396 2302 V2328"/>
+        <path data-from="join" data-to="archive" d="M336 2404 V2440"/>
+      </g>
+      <g class="connector repair-flow control-flow" marker-end="url(#arrow-repair)">
+        <path data-from="recovery-decision" data-to="recovery-workflow" d="M476 1476 H680"/>
+        <path data-from="recovery-workflow" data-to="preparation" d="M860 1516 V1556"/>
+        <path data-from="preparation" data-to="graphwavenet" d="M860 1632 V1672"/>
+        <path data-from="graphwavenet" data-to="publish-recovery" d="M860 1752 V1792"/>
+        <path data-from="recovery-workflow" data-to="plan-analytics" data-transition="ok" d="M687 1504 H626 Q618 1504 618 1512 V1908 Q618 1916 610 1916 H488 Q480 1916 480 1924 V1932"/>
+      </g>
+      <g class="connector repair-flow" marker-end="url(#arrow-repair)">
+        <path data-from="publish-recovery" data-to="restored" d="M860 1868 V1908"/>
+        <path data-from="restored" data-to="plan-analytics" d="M684 1962 H516"/>
+      </g>
+      <path class="connector" data-from="archive" data-to="results" d="M336 2524 V2560" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="dataset" data-to="sensors" d="M380 108 V124 Q380 132 372 132 H228 Q220 132 220 140 V156" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="dataset" data-to="traffic" d="M492 108 V124 Q492 132 500 132 H644 Q652 132 652 140 V156" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="traffic" data-to="producer" d="M708 240 V252 Q708 260 716 260 H904 Q912 260 912 268 V280" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="live" data-to="producer" d="M1352 240 V252 Q1352 260 1344 260 H1096 Q1088 260 1088 268 V280" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="producer" data-to="raw" d="M1000 364 V392" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="sensors" data-to="mysql" d="M220 228 V296" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="raw" data-to="archive-source" d="M928 476 V484 Q928 492 920 492 H700 Q692 492 692 500 V564" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="traffic" data-to="generator" d="M568 240 V284 Q568 292 560 292 H456 Q448 292 448 300 V680" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="archive-source" data-to="generator" d="M604 648 V680" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="archive-source" data-to="landing" d="M780 648 V656 Q780 664 788 664 H912 Q920 664 920 672 V680" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="generator" data-to="flume" d="M568 764 V796" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="mysql" data-to="sqoop" d="M168 380 V420 Q168 428 160 428 H44 Q36 428 36 436 V754 Q36 762 44 762 H132 Q140 762 140 770 V796" marker-end="url(#arrow)"/>
+    <path class="connector control-flow" data-from="coordinator" data-to="sqoop" d="M264 648 V796" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="flume" data-to="raw-traffic" d="M568 868 V904" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="sqoop" data-to="raw-sensors" d="M204 868 V904" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="raw-sensors" data-to="cleaning" d="M204 988 V1016" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="raw-traffic" data-to="cleaning" d="M568 988 V996 Q568 1004 560 1004 H472 Q464 1004 464 1012 V1016" marker-end="url(#arrow)"/>
+    <path class="connector control-flow" data-from="coordinator" data-to="cleaning" d="M360 648 V672 Q360 680 368 680 H372 Q380 680 380 688 V1016" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="raw" data-to="clean-stream" d="M1080 476 V484 Q1080 492 1088 492 H1532 Q1540 492 1540 500 V564" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="clean-stream" data-to="clean-topic" d="M1540 648 V700" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="clean-topic" data-to="agg" d="M1460 784 V816 Q1460 824 1452 824 H1340 Q1332 824 1332 832 V860" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="clean-topic" data-to="stats" d="M1620 784 V816 Q1620 824 1628 824 H1740 Q1748 824 1748 832 V860" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="agg" data-to="w2" d="M1332 944 V1000" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="stats" data-to="w1" d="M1748 944 V1000" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="w2" data-to="q15" d="M1332 1084 V1140" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="w1" data-to="rollup" d="M1748 1084 V1140" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="q15" data-to="infer" d="M1332 1224 V1280" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="infer" data-to="w3" d="M1332 1364 V1420" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="w3" data-to="model" d="M1332 1504 V1560" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="model" data-to="pred" d="M1332 1644 V1700" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="pred" data-to="forecast" d="M1332 1784 V1820" marker-end="url(#arrow)"/>
+    <path class="connector control-flow" data-from="verify-clean" data-to="hist" d="M476 1344 H856 Q864 1344 864 1336 V1208" marker-end="url(#arrow)"/>
+    <path class="connector control-flow" data-from="hist" data-to="infer" d="M1048 1164 H1064 Q1072 1164 1072 1172 V1316 Q1072 1324 1080 1324 H1146" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="forecast" data-to="g06" d="M1332 1904 V2032" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="forecast" data-to="g07" d="M1150 1864 H1120 Q1112 1864 1112 1872 V2056 Q1112 2064 1104 2064 H856 Q848 2064 848 2072 V2108" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="g07" data-to="hdfs-forecast" d="M848 2192 V2260" marker-end="url(#arrow)"/>
+    <path class="connector control-flow" data-from="hdfs-forecast" data-to="ready" d="M848 2344 V2412" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="rollup" data-to="detail" d="M1748 1224 V1420" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="detail" data-to="network" d="M1748 1504 V1700" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="network" data-to="obs" d="M1748 1784 V2032" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="g06" data-to="db" d="M1332 2116 V2164 Q1332 2172 1340 2172 H1444 Q1452 2172 1452 2180 V2220" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="obs" data-to="db" d="M1748 2116 V2164 Q1748 2172 1740 2172 H1636 Q1628 2172 1628 2180 V2220" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="db" data-to="api" d="M1540 2304 V2388" marker-end="url(#arrow)"/>
+    <path class="connector" data-from="api" data-to="view" d="M1540 2472 V2548" marker-end="url(#arrow)"/>
+    <path class="connector control-flow" data-from="results" data-to="view" d="M480 2598 H1316" marker-end="url(#arrow)"/>
+<g data-node-id="cleaning" class="node compute">
+        <rect x="120" y="1020" width="432" height="80" rx="22"/>
+        <text class="node-name" x="336" y="1054">Hive Cleaning + MapJoin</text>
+        <text class="sub" x="336" y="1080">M05 · Apache Tez</text>
+      </g>
+      <g data-node-id="clean" class="node clean-store">
+        <rect x="192" y="1144" width="288" height="80" rx="22"/>
+        <text class="node-name" x="336" y="1178">HDFS Clean</text>
+        <text class="sub" x="336" y="1204">ORC + Snappy</text>
+      </g>
+      <g data-node-id="verify-clean" class="node oozie">
+        <rect x="196" y="1308" width="280" height="72" rx="22"/>
+        <text class="node-name" x="336" y="1338">Verify Clean</text>
+        <text class="sub" x="336" y="1364">Oozie Shell Action</text>
+      </g>
+      <g data-node-id="recovery-decision" class="node oozie">
+        <rect x="196" y="1444" width="280" height="72" rx="22"/>
+        <text class="node-name" x="336" y="1474">Oozie Decision</text>
+        <text class="sub" x="336" y="1500">Bật khôi phục?</text>
+      </g>
+      <g data-node-id="recovery-workflow" class="node repair-coordinator">
+        <rect x="684" y="1444" width="352" height="72" rx="22"/>
+        <text class="node-name" x="860" y="1474">Oozie Sub-workflow</text>
+        <text class="sub" x="860" y="1500">Khôi phục số đo</text>
+      </g>
+      <g data-node-id="preparation" class="node repair-step">
+        <rect x="684" y="1560" width="352" height="72" rx="22"/>
+        <text class="node-name" x="860" y="1590">Hive Data Preparation</text>
+        <text class="sub" x="860" y="1616">Oozie Hive2 Action · Tez</text>
+      </g>
+      <g data-node-id="graphwavenet" class="node repair-focus">
+        <rect x="684" y="1676" width="352" height="76" rx="22"/>
+        <text class="node-name" x="860" y="1708">Graph WaveNet</text>
+        <text class="sub" x="860" y="1734">Oozie Shell Action · PyTorch</text>
+      </g>
+      <g data-node-id="publish-recovery" class="node repair-step">
+        <rect x="684" y="1796" width="352" height="72" rx="22"/>
+        <text class="node-name" x="860" y="1826">Verify &amp; Publish</text>
+        <text class="sub" x="860" y="1852">Oozie Shell Action</text>
+      </g>
+      <g data-node-id="restored" class="node clean-store">
+        <rect x="684" y="1912" width="352" height="76" rx="22"/>
+        <text class="node-name" x="860" y="1944">HDFS Recovered Data</text>
+        <text class="sub" x="860" y="1970">ORC + Snappy</text>
+      </g>
+      <g data-node-id="plan-analytics" class="node oozie">
+        <rect x="160" y="1936" width="352" height="76" rx="22"/>
+        <text class="node-name" x="336" y="1968">Oozie Plan Analytics</text>
+        <text class="sub" x="336" y="1994">Chốt đầu vào cho Hive và Pig</text>
+      </g>
+      <g data-node-id="fork" class="node oozie">
+        <rect x="216" y="2048" width="240" height="72" rx="22"/>
+        <text class="node-name" x="336" y="2091">Oozie Fork</text>
+      </g>
+      <g data-node-id="hive" class="node compute">
+        <rect x="52" y="2196" width="218" height="72" rx="22"/>
+        <text class="node-name" x="161" y="2226">Hive Analytics</text>
+        <text class="sub" x="161" y="2252">M06 · Tez</text>
+      </g>
+      <g data-node-id="pig" class="node compute">
+        <rect x="320" y="2196" width="218" height="72" rx="22"/>
+        <text class="node-name" x="429" y="2226">Pig Analytics</text>
+        <text class="sub" x="429" y="2252">M06 · Tez</text>
+      </g>
+      <g data-node-id="join" class="node oozie">
+        <rect x="216" y="2332" width="240" height="72" rx="22"/>
+        <text class="node-name" x="336" y="2375">Oozie Join</text>
+      </g>
+      <g data-node-id="archive" class="node compute">
+        <rect x="162" y="2444" width="348" height="80" rx="22"/>
+        <text class="node-name" x="336" y="2478">Verify &amp; Archive</text>
+        <text class="sub" x="336" y="2504">M08 · Đối chiếu và công bố</text>
+      </g>
+      <g data-node-id="results" class="node source">
+        <rect x="192" y="2564" width="288" height="68" rx="22"/>
+        <text class="node-name" x="336" y="2605">HDFS Results</text>
+      </g>
+    <g data-node-id="dataset" class="node source">
+      <rect x="288" y="28" width="296" height="80" rx="22"/>
+      <text class="node-name" x="436" y="62">GO-MO Dataset</text>
+      <text class="sub" x="436" y="89">M01 · Dữ liệu lịch sử</text>
+    </g>
+    <g data-node-id="sensors" class="node source">
+      <rect x="92" y="160" width="256" height="68" rx="22"/>
+      <text class="node-name" x="220" y="202">Sensors CSV</text>
+    </g>
+    <g data-node-id="traffic" class="node source">
+      <rect x="512" y="160" width="280" height="80" rx="22"/>
+      <text class="node-name" x="652" y="194">Traffic CSV</text>
+      <text class="sub" x="652" y="221">Mốc 15 phút</text>
+    </g>
+    <g data-node-id="live" class="node source">
+      <rect x="1176" y="160" width="352" height="80" rx="22"/>
+      <text class="node-name" x="1352" y="194">Cảm biến / Simulator</text>
+      <text class="sub" x="1352" y="221">Số đo mỗi phút</text>
+    </g>
+    <g data-node-id="producer" class="node source">
+      <rect x="802" y="284" width="396" height="80" rx="22"/>
+      <text class="node-name" x="1000" y="318">Kafka Producer</text>
+      <text class="sub" x="1000" y="345">M13 · Phát mới hoặc phát lại CSV</text>
+    </g>
+    <g data-node-id="raw" class="node kafka">
+      <rect x="804" y="396" width="392" height="80" rx="22"/>
+      <text class="node-name" x="1000" y="430">Apache Kafka · M12</text>
+      <text class="sub" x="1000" y="457">gomo.traffic.raw</text>
+    </g>
+    <g data-node-id="mysql" class="node source">
+      <rect x="74" y="300" width="292" height="80" rx="22"/>
+      <text class="node-name" x="220" y="334">MySQL</text>
+      <text class="sub" x="220" y="361">M03 · Danh mục cảm biến</text>
+    </g>
+    <g data-node-id="archive-source" class="node source">
+      <rect x="516" y="568" width="352" height="80" rx="22"/>
+      <text class="node-name" x="692" y="602">G01 · Raw Archive</text>
+      <text class="sub" x="692" y="629">M16 · Lưu nguồn, gom lô giờ</text>
+    </g>
+    <g data-node-id="coordinator" class="node coordinator">
+      <rect x="48" y="568" width="336" height="80" rx="22"/>
+      <text class="node-name" x="216" y="602">Apache Oozie Coordinator</text>
+      <text class="sub" x="216" y="629">M07 · Xét lịch mỗi 15 phút</text>
+    </g>
+    <g data-node-id="generator" class="node source">
+      <rect x="392" y="684" width="352" height="80" rx="22"/>
+      <text class="node-name" x="568" y="718">Python Batch Generator</text>
+      <text class="sub" x="568" y="745">M02 · Chuẩn hóa mốc 15 phút</text>
+    </g>
+    <g data-node-id="landing" class="node source">
+      <rect x="784" y="684" width="272" height="80" rx="22"/>
+      <text class="node-name" x="920" y="718">HDFS Landing</text>
+      <text class="sub" x="920" y="745">Bản gốc theo luồng</text>
+    </g>
+    <g data-node-id="flume" class="node source">
+      <rect x="430" y="800" width="276" height="68" rx="22"/>
+      <text class="node-name" x="568" y="842">Flume SpoolDir</text>
+    </g>
+    <g data-node-id="sqoop" class="node source">
+      <rect x="80" y="800" width="248" height="68" rx="22"/>
+      <text class="node-name" x="204" y="842">Sqoop Import</text>
+    </g>
+    <g data-node-id="raw-sensors" class="node source">
+      <rect x="52" y="908" width="304" height="80" rx="22"/>
+      <text class="node-name" x="204" y="942">HDFS Raw Sensors</text>
+      <text class="sub" x="204" y="969">M04 · Snapshot</text>
+    </g>
+    <g data-node-id="raw-traffic" class="node source">
+      <rect x="408" y="908" width="320" height="80" rx="22"/>
+      <text class="node-name" x="568" y="942">HDFS Raw Traffic</text>
+      <text class="sub" x="568" y="969">M04 · Phân vùng theo giờ</text>
+    </g>
+    <g data-node-id="clean-stream" class="node compute">
+      <rect x="1344" y="568" width="392" height="80" rx="22"/>
+      <text class="node-name" x="1540" y="602">G02 · Stream Cleaning</text>
+      <text class="sub" x="1540" y="629">M14 · Kiểm tra và loại trùng</text>
+    </g>
+    <g data-node-id="clean-topic" class="node kafka">
+      <rect x="1360" y="704" width="360" height="80" rx="22"/>
+      <text class="node-name" x="1540" y="738">Kafka · Traffic Clean</text>
+      <text class="sub" x="1540" y="765">gomo.traffic.clean</text>
+    </g>
+    <g data-node-id="agg" class="node compute">
+      <rect x="1156" y="864" width="352" height="80" rx="22"/>
+      <text class="node-name" x="1332" y="898">G04 · Aggregation</text>
+      <text class="sub" x="1332" y="925">M14 · Theo từng cảm biến</text>
+    </g>
+    <g data-node-id="stats" class="node compute">
+      <rect x="1572" y="864" width="352" height="80" rx="22"/>
+      <text class="node-name" x="1748" y="898">G03 · Statistics</text>
+      <text class="sub" x="1748" y="925">M14 · Theo cảm biến và toàn mạng</text>
+    </g>
+    <g data-node-id="w2" class="node compute">
+      <rect x="1150" y="1004" width="364" height="80" rx="22"/>
+      <text class="node-name" x="1332" y="1038">W2 · Tumbling Window</text>
+      <text class="sub" x="1332" y="1065">Khoảng cố định 15 phút</text>
+    </g>
+    <g data-node-id="w1" class="node compute">
+      <rect x="1566" y="1004" width="364" height="80" rx="22"/>
+      <text class="node-name" x="1748" y="1038">W1 · Sliding Window</text>
+      <text class="sub" x="1748" y="1065">5, 15, 30 và 60 phút · Trượt 1 phút</text>
+    </g>
+    <g data-node-id="q15" class="node kafka">
+      <rect x="1152" y="1144" width="360" height="80" rx="22"/>
+      <text class="node-name" x="1332" y="1178">Kafka · Traffic 15m</text>
+      <text class="sub" x="1332" y="1205">gomo.traffic.15m</text>
+    </g>
+    <g data-node-id="rollup" class="node clean-store">
+      <rect x="1570" y="1144" width="356" height="80" rx="22"/>
+      <text class="node-name" x="1748" y="1178">Thống kê trượt</text>
+      <text class="sub" x="1748" y="1205">Lưu lượng, tốc độ, độ chiếm dụng</text>
+    </g>
+    <g data-node-id="infer" class="node compute">
+      <rect x="1150" y="1284" width="364" height="80" rx="22"/>
+      <text class="node-name" x="1332" y="1318">G05 · Window Manager</text>
+      <text class="sub" x="1332" y="1345">M15 · Đồng bộ 4.439 cảm biến</text>
+    </g>
+    <g data-node-id="w3" class="node repair-step">
+      <rect x="1150" y="1424" width="364" height="80" rx="22"/>
+      <text class="node-name" x="1332" y="1458">W3 · Sliding Window</text>
+      <text class="sub" x="1332" y="1485">12 mốc × 15 phút · Trượt 1 mốc</text>
+    </g>
+    <g data-node-id="model" class="node repair-focus">
+      <rect x="1150" y="1564" width="364" height="80" rx="22"/>
+      <text class="node-name" x="1332" y="1598">SparseGWN-STID</text>
+      <text class="sub" x="1332" y="1625">M10 · Suy luận bằng PyTorch</text>
+    </g>
+    <g data-node-id="pred" class="node repair-step">
+      <rect x="1150" y="1704" width="364" height="80" rx="22"/>
+      <text class="node-name" x="1332" y="1738">Dự báo toàn mạng</text>
+      <text class="sub" x="1332" y="1765">4.439 cảm biến × 12 mốc dự báo</text>
+    </g>
+    <g data-node-id="forecast" class="node kafka">
+      <rect x="1150" y="1824" width="364" height="80" rx="22"/>
+      <text class="node-name" x="1332" y="1858">Kafka · Forecast</text>
+      <text class="sub" x="1332" y="1885">gomo.forecast</text>
+    </g>
+    <g data-node-id="hist" class="node clean-store">
+      <rect x="680" y="1124" width="368" height="80" rx="22"/>
+      <text class="node-name" x="864" y="1158">Lịch sử khởi tạo W3</text>
+      <text class="sub" x="864" y="1185">11 mốc Clean hoặc Kafka phát lại</text>
+    </g>
+    <g data-node-id="g06" class="node compute">
+      <rect x="1150" y="2036" width="364" height="80" rx="22"/>
+      <text class="node-name" x="1332" y="2070">G06 · Forecast Serving</text>
+      <text class="sub" x="1332" y="2097">M16 · Xác minh đủ 53.268 dòng</text>
+    </g>
+    <g data-node-id="g07" class="node compute">
+      <rect x="662" y="2112" width="372" height="80" rx="22"/>
+      <text class="node-name" x="848" y="2146">G07 · Forecast Archive</text>
+      <text class="sub" x="848" y="2173">M16 · Ghi ORC và manifest</text>
+    </g>
+    <g data-node-id="hdfs-forecast" class="node clean-store">
+      <rect x="664" y="2264" width="368" height="80" rx="22"/>
+      <text class="node-name" x="848" y="2298">HDFS Forecast + Hive</text>
+      <text class="sub" x="848" y="2325">ORC + Snappy</text>
+    </g>
+    <g data-node-id="ready" class="node source">
+      <rect x="668" y="2416" width="360" height="80" rx="22"/>
+      <text class="node-name" x="848" y="2450">_FORECAST_READY</text>
+      <text class="sub" x="848" y="2477">Bản lưu đã xác minh</text>
+    </g>
+    <g data-node-id="obs" class="node compute">
+      <rect x="1566" y="2036" width="364" height="80" rx="22"/>
+      <text class="node-name" x="1748" y="2070">G03 · Công bố thống kê</text>
+      <text class="sub" x="1748" y="2097">M14 · Ghi trọn lô phút</text>
+    </g>
+    <g data-node-id="detail" class="node compute">
+      <rect x="1566" y="1424" width="364" height="80" rx="22"/>
+      <text class="node-name" x="1748" y="1458">Thống kê theo cảm biến</text>
+      <text class="sub" x="1748" y="1485">Số đo mới nhất và bình quân trượt</text>
+    </g>
+    <g data-node-id="network" class="node compute">
+      <rect x="1566" y="1704" width="364" height="80" rx="22"/>
+      <text class="node-name" x="1748" y="1738">Thống kê toàn mạng</text>
+      <text class="sub" x="1748" y="1765">Độ phủ, số cảm biến vắng và lỗi</text>
+    </g>
+    <g data-node-id="db" class="node clean-store">
+      <rect x="1342" y="2224" width="396" height="80" rx="22"/>
+      <text class="node-name" x="1540" y="2258">SQLite</text>
+      <text class="sub" x="1540" y="2285">Thống kê và các phiên dự báo</text>
+    </g>
+    <g data-node-id="api" class="node compute">
+      <rect x="1342" y="2392" width="396" height="80" rx="22"/>
+      <text class="node-name" x="1540" y="2426">M11 · API giao thông</text>
+      <text class="sub" x="1540" y="2453">Toàn mạng và từng cảm biến</text>
+    </g>
+    <g data-node-id="view" class="node source">
+      <rect x="1320" y="2552" width="440" height="80" rx="22"/>
+      <text class="node-name" x="1540" y="2586">M11 · Dashboard</text>
+      <text class="sub" x="1540" y="2613">Số đo trực tiếp và dự báo +15 đến +180 phút</text>
+    </g>
+    <g class="line-label">
+      <rect x="234" y="1696" width="132" height="36" rx="18"/>
+        <text x="300" y="1721">Tắt khôi phục</text>
+      </g>
+      <g class="line-label ready-label">
+        <rect x="256" y="1394" width="160" height="36" rx="18"/>
+        <text x="336" y="1419">_CLEAN_READY</text>
+        <rect x="534" y="1438" width="94" height="28" rx="14"/>
+        <text x="581" y="1458">Bật</text>
+        <rect x="522" y="1922" width="156" height="32" rx="16"/>
+        <text class="short-ready" x="600" y="1943">_RECOVERED_READY</text>
+      </g>
+      <text class="repair-label" x="548" y="1751" text-anchor="end">Lỗi / hết thời gian</text>
+      <text class="repair-label" x="632" y="1751">OK</text>
+    <g class="line-label"><rect x="359" y="388" width="178" height="36" rx="18"/><text x="448" y="413">Nạp trực tiếp</text></g>
+    <g class="line-label"><rect x="206" y="698" width="116" height="36" rx="18"/><text x="264" y="723">Khi cần</text></g>
+    <g class="line-label"><rect x="336" y="818" width="88" height="36" rx="18"/><text x="380" y="843">_READY</text></g>
+    <g class="line-label"><rect x="583" y="1326" width="178" height="36" rx="18"/><text x="672" y="1351">Khi khởi động</text></g>
+    <g class="line-label"><rect x="1654" y="1862" width="188" height="36" rx="18"/><text x="1748" y="1887">Cập nhật mỗi phút</text></g>
+    <g class="line-label"><rect x="726" y="2580" width="244" height="36" rx="18"/><text x="848" y="2605">Đối chiếu kết quả giờ</text></g>
+  </svg>
+</figure>
+</main>
+</body>
+</html>

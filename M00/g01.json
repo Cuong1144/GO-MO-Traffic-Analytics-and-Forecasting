@@ -1,0 +1,5 @@
+{
+  "flume_stream": "sim_g01_20261213",
+  "sensor_ids": "M00/g01-sensors.json",
+  "snapshot": "sqoop_daa556f2647ede7977bd2b0c"
+}

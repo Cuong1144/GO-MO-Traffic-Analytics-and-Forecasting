@@ -146,7 +146,32 @@ def raw_target(state):
 def receipt_path(state, analytics, context, cutoff, reason):
     payload = dict(raw=state["raw_fingerprint"], config=state["recovery"], clean=analytics, context=context,
                    cutoff=wall(cutoff), eligibility=reason)
+    if "forecast_checkpoint" in state:
+        payload["forecast_checkpoint"] = state["forecast_checkpoint"]
     return f"{state['receipt']}/m07-v2-{digest(encoded(payload))}.json"
+
+
+def checked_forecast(run_id, checkpoint, clean):
+    work = f"{ROOT}/runs/{run_id}"
+    record = read_json(f"{work}/forecast.json")
+    forecast_id = record["forecast_id"]
+    parent = f"/gomo/forecast/forecast_id={forecast_id}"
+    marker = f"{work}/_CLEAN_READY"
+    if (not VERSION.fullmatch(forecast_id) or record["run_id"] != run_id
+            or record["forecast_ready"] != f"{parent}/_FORECAST_READY"
+            or record["checkpoint_sha256"] != checkpoint or record["clean_ready"] != marker
+            or not any(ref["marker"] == marker and ref["clean_version"] == record["clean_version"] for ref in clean)):
+        raise ValueError("Forecast record differs from the workflow inputs")
+    content = dfs("-cat", f"{parent}/manifest.json")
+    manifest = json.loads(content)
+    identity = manifest["identity"]
+    if (dfs("-cat", record["forecast_ready"]).strip() != digest(content).encode()
+            or digest(encoded(identity)) != forecast_id or manifest["forecast_id"] != forecast_id
+            or identity["checkpoint_sha256"] != checkpoint or manifest["status"] != "published"
+            or identity["sources"][-1]["marker"] != marker
+            or identity["sources"][-1]["clean_version"] != record["clean_version"]):
+        raise ValueError("Forecast publication does not match the M07 record")
+    return record
 
 
 def reuse_receipt(work, state):
@@ -171,6 +196,10 @@ def reuse_receipt(work, state):
             or saved["analytics_input_version"] != committed["analytics_version"] or saved["status"] != "verified"
             or saved["archive_run_id"] != committed["run_id"]):
         raise ValueError(f"Invalid publication receipt: {receipt}")
+    if state.get("forecast_checkpoint"):
+        forecast = checked_forecast(committed["run_id"], state["forecast_checkpoint"], refs)
+        if committed.get("forecast") != forecast:
+            raise ValueError("Publication receipt differs from the M10 release")
     put_once(f"{work}/reused_receipt.json", dict(receipt=receipt, **committed))
     return True
 
@@ -229,7 +258,8 @@ def pin(work, run_id, config, *, state=None, current=None, replay=None):
     timeout = config["timeout_seconds"]
     plan = dict(run_id=run_id, date_madrid=str(start.date()), clean=refs, request=request, expected_sources=wanted,
                 sensor_snapshot_id=snapshot, sensor_metadata=metadata, deadline=(utc_now()+timedelta(seconds=timeout)).isoformat(),
-                skip_reason=reason, preselected=preselected, receipt=receipt)
+                skip_reason=reason, preselected=preselected, receipt=receipt,
+                forecast_checkpoint=state.get("forecast_checkpoint") if state else None)
     put_once(destination, plan)
     return output(plan)
 

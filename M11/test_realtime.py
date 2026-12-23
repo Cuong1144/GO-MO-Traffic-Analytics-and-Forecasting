@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 from M03.sensor_metadata import json_bytes
 from M11.inputs import decode_minute
+from M11 import comparison, store
 from M11.realtime import status
 from M11.store import apply_forecast, apply_minute, connect, initialize
 
@@ -57,6 +58,66 @@ class LiveTests(unittest.TestCase):
         self.assertEqual(data["sensor"]["last_15_minutes"]["flow"]["mean"], 30)
         self.assertFalse(data["sensor"]["in_latest_batch"])
         self.assertIsNone(data["sensor"]["flow_delta_previous_minute"])
+
+    def test_routing_replay_and_coverage(self):
+        meta, rows = minute(self.first, [(1, "0,0,0,N,0"), (2, "15,5,20,N,0")])
+        kafka = dict(meta, source="kafka", marker="kafka:test", checksum="a"*64)
+        with closing(connect(self.path)) as db:
+            store.configure(db, [(STREAM, "kafka"), ("other", "hdfs")])
+            self.assertIsNone(apply_minute(db, meta, rows))
+            self.assertEqual(apply_minute(db, kafka, rows[::-1]), 1)
+            store.configure(db, [(STREAM, "hdfs")])
+            self.assertIsNone(apply_minute(db, meta, rows))
+            with self.assertRaisesRegex(ValueError, "Cross-source"):
+                apply_minute(db, meta, rows[:1])
+        data = status(self.path, STREAM, 1)["observed"]
+        self.assertEqual(data["day_metrics"]["samples"], 2)
+        self.assertEqual(data["selected_source"], "hdfs")
+        self.assertEqual(data["latest"]["source"], "kafka")
+        self.assertEqual(data["latest"]["coverage"], 1)
+        self.assertEqual(data["sensor"]["windows"]["5"]["flow"]["coverage"], 0.2)
+        self.assertEqual(data["sensor"]["windows"]["5"]["speed"]["coverage"], 0)
+
+    def test_verified_hour_separate_late_and_quality(self):
+        import json
+        root = Path(self.path.parent)
+        version = "b"*64
+        payload = ("manifest_version,date_madrid,included_hours,clock_hour,metric,row_keys,original_slots,"
+                   "source_interpolated_slots,model_slots,missing_slots,estimated_passages\n" +
+                   "".join(f"{version},2025-01-17,01,01,{name},4,4,0,0,0,{amount}\n"
+                           for name, amount in zip(comparison.METRICS, ["60", "", ""]))).encode()
+        (root / comparison.REPORT).write_bytes(payload)
+        metadata = dict(schema_version=3, status="verified", analytics_input_version=version, stream_id=STREAM,
+                        archive_run_id="test", included_hours=["01"], date_madrid="2025-01-17",
+                        report_sha256={comparison.REPORT:sha256(payload).hexdigest()})
+        (root / "manifest.json").write_text(json.dumps(metadata))
+        with self.assertRaises(ValueError):
+            comparison.load("other", str(root))
+        records = comparison.load(STREAM, str(root))
+        with closing(connect(self.path)) as db:
+            comparison.save(db, records)
+            for i in range(59):
+                apply_minute(db, *minute(self.first+timedelta(minutes=i), [(1, "60,10,25,N,0")]))
+            comparison.refresh(db)
+            self.assertEqual(comparison.comparisons(db, STREAM)[0]["state"], "waiting")
+            apply_minute(db, *minute(self.first+timedelta(minutes=59), [(1, "60,10,25,N,0")]))
+            comparison.save(db, records)
+            comparison.refresh(db)
+            data = status(self.path, STREAM)
+            self.assertEqual(data["observed"]["day_metrics"]["samples"], 60)
+            self.assertEqual(len(data["comparisons"]), 1)
+            # A legacy stream label alone cannot establish the version of the source.
+            self.assertEqual(data["comparisons"][0]["state"], "source")
+            self.assertIsNone(data["comparisons"][0]["delta"])
+            self.assertEqual(data["comparisons"][0]["direct"]["passages"], 60)
+            summary = json.loads(records[0][-1])
+            summary["verified"]["traffic_intensity"].update(recovered=1, original=3)
+            comparison.save(db, [(*records[0][:3], json.dumps(summary))])
+            self.assertEqual(comparison.comparisons(db, STREAM)[0]["state"], "quality")
+            self.assertIsNone(comparison.comparisons(db, STREAM)[0]["delta"])
+        (root / comparison.REPORT).write_bytes(payload+b"x")
+        with self.assertRaises(ValueError):
+            comparison.load(STREAM, str(root))
 
     def test_faults_and_atomic_rollback(self):
         batch = minute(self.first, [

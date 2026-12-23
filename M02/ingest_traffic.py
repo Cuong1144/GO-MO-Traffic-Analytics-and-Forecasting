@@ -3,6 +3,8 @@ import argparse
 from contextlib import ExitStack
 from datetime import datetime
 import fcntl
+from hashlib import sha256
+import json
 import os
 from pathlib import Path
 import re
@@ -19,6 +21,7 @@ sys.path.insert(0, str(HERE.parent / "M04"))
 from raw_storage import BASE, hive, register, traffic_partition
 from M00.webhdfs import LOCAL_ENDPOINT, request
 from M07.ready import publish as mark_ready
+from M03.sensor_metadata import dfs
 
 HEADER = b"sensor_id,entry_date,traffic_intensity,sensor_occupancy,avg_speed,read_error,is_interpolated"
 ROOT = f"{BASE}/traffic"
@@ -102,11 +105,37 @@ def split_hours(source, start, end, work, extract):
     return [(key.decode(), output / f"{key.decode()}.csv", counts[key]) for key in sorted(counts)]
 
 
-def plan(batches):
+def check_owner(dest, names, key, source, receipt):
+    # Called under m02.lock, including retries after Flume but before Hive.
+    owner = f"{dest}/_G01_OWNER"
+    if receipt is None:
+        if "_G01_OWNER" in names:
+            raise RuntimeError(f"Partition reserved for G01: {dest}")
+        return
+    if not re.fullmatch(r"/gomo/(?:[a-zA-Z0-9_.=-]+/)+_W2\.json", receipt) or ".." in receipt.split("/"):
+        raise ValueError("Invalid G01 receipt path")
+    content = read(receipt)
+    info = json.loads(content)
+    if (info["hour"] != key or not receipt.endswith(f"/stream={info['stream_id']}/{partition(key)}/_W2.json")
+            or info["sha256"] != sha256(source.read_bytes()).hexdigest()):
+        raise ValueError("G01 receipt differs from the submitted hour")
+    if "_G01_OWNER" not in names:
+        if any(not name.startswith((".", "_")) for name in names):
+            raise RuntimeError(f"Existing partition belongs to another source: {dest}")
+        mkdir(dest)
+        dfs("-put", "-", owner, data=content)
+    if read(owner) != content:
+        raise RuntimeError(f"Different G01 owner or version: {dest}")
+
+
+def plan(batches, receipt=None):
+    if receipt and len(batches) != 1:
+        raise ValueError("One G01 receipt must cover exactly one hour")
     pending, replay = [], 0
     for key, path, count in batches:
         dest = f"{ROOT}/{partition(key)}"
         names = {entry["pathSuffix"] for entry in files(dest)}
+        check_owner(dest, names, key, path, receipt)
         final = "traffic-flume.csv"
         legacy = "m04-traffic-2022-pilot.csv"
         visible = {name for name in names if not name.startswith((".", "_"))}
@@ -218,6 +247,7 @@ def verify(batches):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--csv", type=Path, required=True)
+    parser.add_argument("--g01-receipt", help="Immutable HDFS _W2.json for a G01 handoff")
     parser.add_argument("--start", required=True, type=hour)
     parser.add_argument("--end", required=True, type=hour)
     parser.add_argument("--delay", type=float, default=0.25)
@@ -231,7 +261,7 @@ def main():
         with TemporaryDirectory(prefix="m02-", dir=LAB) as tmp:
             work = Path(tmp)
             batches = split_hours(args.csv, args.start, args.end, work, args.extract)
-            pending, reused = plan(batches)
+            pending, reused = plan(batches, args.g01_receipt)
             print(f"Prepared {len(batches)} hour batches; {len(pending)} to Flume; {reused} already verified", flush=True)
             if pending:
                 stage = f"{BASE}/.staging/{work.name}"

@@ -8,7 +8,7 @@ from uuid import uuid4
 from M03.sensor_metadata import dfs, exists
 from M06.hive.shared import script
 from M06.shared import build, read_input
-from M07.recovery import clean_only, read_json, write_receipt
+from M07.recovery import checked_forecast, clean_only, read_json, write_receipt
 from M08.analytics import archive
 from M08.results import ROOT as RESULTS, date_parts
 from M09.common import VERSION, encoded
@@ -45,7 +45,10 @@ def select(work, run_id, failure):
     if ((manifest["sensor_snapshot_id"], manifest["sensor_metadata"], manifest["recovery_id"])
             != (plan["sensor_snapshot_id"], plan["sensor_metadata"], outcome["recovery_id"])):
         raise ValueError("Materialized M06 input differs from the pinned selection")
-    put_once(f"{work}/analytics_plan.json", encoded({"version": version, "receipt": plan["receipt"]}))
+    publication = {"version": version, "receipt": plan["receipt"]}
+    if plan.get("forecast_checkpoint"):
+        publication["forecast"] = checked_forecast(run_id, plan["forecast_checkpoint"], plan["clean"])
+    put_once(f"{work}/analytics_plan.json", encoded(publication))
     put_once(f"{work}/hive.hql", script(work, manifest, version).encode())
     return {"analyticsVersion": version, "analyticsManifest": f"{work}/analytics_input/meta/manifest.json",
             "pigInput": f"{work}/missing-fixture-input" if failure == "pig" else manifest["orc_location"]}
@@ -65,8 +68,11 @@ def publish(work, run_id, version, failure="none"):
         archive(work, version, destination, failure=failure)
         receipt = plan["receipt"]
         if receipt and "recovery_outcome" in manifest:
-            write_receipt(receipt, dict(run_id=run_id, analytics_version=version, archive=destination,
-                                        recovery_outcome=manifest["recovery_outcome"]))
+            record = dict(run_id=run_id, analytics_version=version, archive=destination,
+                          recovery_outcome=manifest["recovery_outcome"])
+            if "forecast" in plan:
+                record["forecast"] = plan["forecast"]
+            write_receipt(receipt, record)
         elif receipt and not exists(receipt):
             dfs("-mkdir", "-p", receipt.rsplit("/", 1)[0])
             put_once(receipt, (run_id + "\n").encode())

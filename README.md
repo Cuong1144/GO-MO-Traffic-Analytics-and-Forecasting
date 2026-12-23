@@ -1,5 +1,7 @@
 # Giám sát và phân tích giao thông từ dữ liệu cảm biến GO-MO
 
+[Nghiệm thu toàn hệ thống ngày 15/12/2026](tests/NGHIEM_THU_07.md) trên 799.020 khóa phút mô phỏng. Ba giờ M08 khớp M11 và cả 21 vị trí Kafka đã đọc hết dữ liệu.
+
 Dự án xử lý số đo giao thông Madrid trên Hadoop. Flume nạp lô Traffic vào HDFS, Sqoop nhập danh mục cảm biến từ MySQL, Hive làm sạch và ghép dữ liệu. Oozie điều phối các bước xác minh, phân tích bằng Hive/Pig trên Tez và công bố kết quả.
 
 | Phần | Mô-đun |
@@ -8,9 +10,19 @@ Dự án xử lý số đo giao thông Madrid trên Hadoop. Flume nạp lô Traf
 | Làm sạch, điều phối và phân tích | [M05](M05/README.md), [M06](M06/README.md), [M07](M07/README.md), [M08](M08/README.md) |
 | Khôi phục số đo lịch sử bằng Graph WaveNet | [M09](M09/README.md) |
 | Dự báo lưu lượng và độ chiếm dụng bằng SparseGWN-STID | [M10](M10/README.md) |
-| Dashboard đọc lô cảm biến theo phút và kết quả dự báo | [M11](M11/README.md) |
+| Dashboard HDFS/Kafka, W1, dự báo và đối chiếu theo giờ với M08 | [M11](M11/README.md) |
+| Kafka KRaft, chính sách lưu và bảy nhóm nhận dữ liệu | [M12](M12/README.md) |
+| Phát số đo cảm biến, mô phỏng và phát lại CSV | [M13](M13/README.md) |
+| Làm sạch, thống kê phút W1 và tổng hợp 15 phút W2 | [M14](M14/README.md) |
+| Dự báo W3 toàn mạng và phát kết quả qua Kafka | [M15](M15/README.md) |
+| Lưu nguồn Kafka, phục vụ và lưu dự báo | [M16](M16/README.md) |
+| Giám sát Kafka, độ trễ, cảnh báo và phục hồi | [M17](M17/README.md) |
 
-Xem [sơ đồ pipeline](mermaid-diagram2.png) và [phân rã kiến trúc](PHAN_RA_KIEN_TRUC_GO_MO.md). M10 đọc dữ liệu Clean sau khi có dấu `_CLEAN_READY` và công bố bản dự báo qua `_FORECAST_READY`. Hai nhánh M09 và M10 có mục đích và đầu ra riêng.
+Xem [sơ đồ pipeline hiện tại](mermaid-diagram2.png) và [phân rã kiến trúc](PHAN_RA_KIEN_TRUC_GO_MO.md). Từ `v17-m10`, [M07](M07/README.md) tự gọi M10 sau khi công bố `_CLEAN_READY`, ghi nhận `forecast_id` và đường dẫn `_FORECAST_READY` rồi xét điều kiện chạy M09. Hai nhánh M09 và M10 có mục đích và đầu ra riêng.
+
+[Sơ đồ tổng GO-MO với Kafka và kiến trúc Lambda](pipeline-go-mo-lambda.png) · [Bản HTML](pipeline-go-mo-lambda.html)
+
+Sơ đồ mô tả thiết kế mở rộng M12–M17. M12 đã có broker KRaft, bốn topic dữ liệu, DLQ và cấu hình G01–G07. [M13](M13/README.md) phát vào Raw và cho phép M11 xem trước mẫu đã gửi. M16 đã có G01, G06 và G07. M14 xử lý G02–G04. M15 chạy G05. M17 theo dõi cả bảy nhóm và gửi số liệu giám sát cho M11.
 
 ## Chuẩn bị dữ liệu và chạy
 

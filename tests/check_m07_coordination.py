@@ -12,6 +12,7 @@ from M03.sensor_metadata import dfs, exists
 from M06.shared import read_input
 from M07 import analytics, recovery as coordination
 from M07.control import ROOT, status
+from M07.outcome import report
 from M09.common import encoded
 
 
@@ -19,6 +20,10 @@ def submit(version, mode, evidence):
     fixture = json.loads(Path("M09/runtime/acceptance/request.json").read_bytes())
     recovery = ["--enable-recovery", "--model-version", fixture["model_version"],
                 "--recovery-timeout", "1" if mode == "timeout" else "720"]
+    if version == "v17-m10":
+        recovery = ["@M07/recovery.args"]
+        if mode == "timeout":
+            recovery += ["--recovery-timeout", "1"]
     raw_hour = {"raw-prior": "02", "raw-day": "03", "receipt": "03", "clean-error": "03",
                 "raw-enabled": "03", "out-of-order": "02"}.get(mode)
     if raw_hour:
@@ -124,8 +129,17 @@ def verify_coordinator(job, evidence):
     (evidence / "coordinator-workflow.json").write_bytes(encoded(workflow))
     work = f"{ROOT}/runs/{workflow_id}"
     assert workflow["status"] == "SUCCEEDED"
-    assert coordination.read_json(f"{work}/window.json")["hour"] == "03"
+    state = coordination.read_json(f"{work}/window.json")
+    assert state["hour"] == "03"
     assert exists(f"{work}/reused_receipt.json")
+    if state.get("forecast_checkpoint"):
+        assert not any(a["name"] == "forecast-m10" for a in workflow["actions"])
+        receipt = coordination.read_json(f"{work}/reused_receipt.json")
+        forecast = receipt["forecast"]
+        assert forecast["checkpoint_sha256"] == state["forecast_checkpoint"]
+        assert forecast == coordination.read_json(f"{ROOT}/runs/{receipt['run_id']}/forecast.json")
+        (evidence / "coordinator-receipt.json").write_bytes(encoded(receipt))
+        print(f"PASS reused M10 {forecast['forecast_id']}", flush=True)
     print(f"PASS coordinator {job}: closed Raw hour 03 and reused verified receipt", flush=True)
 
 
@@ -149,7 +163,7 @@ def check(version, mode, evidence, job=None):
         assert actions[node]["status"] in ("ERROR", "FAILED")
         assert "verify-and-archive" not in actions
         if mode == "clean-error":
-            assert "choose-recovery" not in actions and not exists(f"{work}/_CLEAN_READY")
+            assert "forecast-m10" not in actions and "choose-recovery" not in actions and not exists(f"{work}/_CLEAN_READY")
         print(f"PASS {mode}: stopped at {node}", flush=True)
         return
     if mode == "receipt":
@@ -179,6 +193,10 @@ def check(version, mode, evidence, job=None):
                    "raw-day": "recovery_disabled", "out-of-order": "recovery_disabled",
                    "raw-enabled": "insufficient_context"}[mode]
     assert manifest["recovery_outcome"]["reason"] == expectation, manifest["recovery_outcome"]
+    if version == "v17-m10":
+        summary = report(job)
+        assert summary["reason"] == expectation
+        (evidence / f"{mode}-report.json").write_bytes(encoded(summary))
     if mode == "success":
         assert manifest["model_cells"] == 8 and sum(manifest["rows_by_hour"].values()) == 384
         assert [hour for hour in scope if manifest["hour_selection"][hour]["recovery_id"]] == ["21", "22"]

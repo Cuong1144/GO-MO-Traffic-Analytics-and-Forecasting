@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+if [[ ${1:-} == kafka ]]; then
+    shift
+    exec /opt/gomo/kafka-python/bin/python -B -u -m M11.kafka_demo "$@"
+fi
 source M00/env.sh
 if [[ -z ${GOMO_FORECAST_PYTHON:-} ]]; then
     if [[ -x "$PWD/.venv-m10/bin/python" ]]; then

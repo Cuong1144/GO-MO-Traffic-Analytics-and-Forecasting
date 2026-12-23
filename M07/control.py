@@ -10,10 +10,12 @@ from tempfile import TemporaryDirectory
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
+from M03.sensor_metadata import dfs
 from M05.clean import command
 from M06.pig.analytics import build_udf, exists, hdfs
 from M07.ready import sync
 from M07.recovery import policy
+from M09.common import digest
 from M09.release import path
 
 HERE = Path(__file__).resolve().parent
@@ -70,6 +72,8 @@ def deploy(version, *, reuse_sharelib=False):
         "M08/results.py", "M08/reconcile.py", "M08/reconcile.hql", "M08/analytics.py", "M08/shared_checks.py",
         "M07/steps.py", "M07/analytics.py", "M07/recovery.py", "M09/common.py", "M09/release.py",
         "M09/batch.py", "M09/prepare.py", "M09/model.py", "M09/orchestration.py",
+        "M00/webhdfs.py", "M07/forecast.py", "M10/batch.py", "M10/inputs.py", "M10/inference.py", "M10/model.py",
+        "M16/protocol.py",
     ]
     with TemporaryDirectory(prefix="gomo-m07-") as directory:
         tar = Path(directory) / "pipeline.tar.gz"
@@ -85,13 +89,32 @@ def deploy(version, *, reuse_sharelib=False):
     print(f"DEPLOYED	{NAMENODE}{app}", flush=True)
 
 
+def stage_checkpoint(checkpoint):
+    content = checkpoint.read_bytes()
+    version = digest(content)
+    folder = f"{ROOT}/checkpoints"
+    target = f"{folder}/{version}.pt"
+    if not exists(target):
+        hdfs("-mkdir", "-p", folder)
+        try:
+            dfs("-put", "-", target, data=content)
+        except subprocess.CalledProcessError:
+            if not exists(target):
+                raise
+    if digest(dfs("-cat", target)) != version:
+        raise ValueError(f"Forecast checkpoint checksum mismatch: {target}")
+    return version
+
+
 def submit(args):
     app = f"{NAMENODE}{ROOT}/app/{args.version}"
     enabled = str(args.enable_recovery).lower()
     cutoff = getattr(args, "recovery_cutoff", "none")
     config = policy(enabled, args.model_version, args.recovery_timeout, cutoff, app)
+    forecast = "none" if getattr(args, "analytics_request", None) else stage_checkpoint(args.forecast_checkpoint)
     properties = {"nameNode": NAMENODE, "resourceManager": RM, "app": app,
                   "snapshot": args.snapshot, "sensorMetadata": args.metadata_version,
+                  "forecastCheckpointSha256": forecast,
                   "recoveryEnabled": enabled, "recoveryModel": config["model_version"],
                   "recoveryTimeout": config["timeout_seconds"], "recoveryCutoff": config["cutoff"] or "none",
                   "user.name": "gomo", "oozie.use.system.libpath": "true"}
@@ -102,6 +125,21 @@ def submit(args):
     else:
         properties.update(start=args.start, end=args.end)
         properties["oozie.coord.application.path"] = app + "/coordinator.xml"
+        if getattr(args, "hourly_replay", False):
+            # Preserve the deployed workflow and the live 15-minute schedule.
+            source = dfs("-cat", f"{ROOT}/app/{args.version}/coordinator.xml")
+            if source.count(b"${coord:minutes(15)}") != 1:
+                raise ValueError("Unexpected coordinator frequency")
+            hourly = source.replace(b"${coord:minutes(15)}", b"${coord:hours(1)}").replace(
+                b'gomo-quarter-hour', b'gomo-hourly-replay')
+            folder = f"{ROOT}/replay/{digest(hourly)}"
+            target = folder + "/coordinator.xml"
+            if not exists(target):
+                dfs("-mkdir","-p",folder)
+                dfs("-put","-",target,data=hourly)
+            if dfs("-cat",target) != hourly:
+                raise ValueError("Replay Coordinator checksum mismatch")
+            properties["oozie.coord.application.path"] = NAMENODE + target
     with TemporaryDirectory(prefix="gomo-m07-job-") as tmp:
         config = Path(tmp) / "job.properties"
         config.write_text("".join(f"{key}={value}\n" for key, value in properties.items()), encoding="utf-8")
@@ -127,7 +165,7 @@ def metadata_version(value):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, fromfile_prefix_chars="@")
     commands = parser.add_subparsers(dest="command", required=True)
     install = commands.add_parser("deploy")
     install.add_argument("--version", required=True, type=identifier)
@@ -144,15 +182,20 @@ def main():
     coordinator = commands.add_parser("coordinator")
     coordinator.add_argument("--start", required=True)
     coordinator.add_argument("--end", required=True)
+    coordinator.add_argument("--hourly-replay", action="store_true", help="One tick per closed hour for bounded historical replay")
     for sub in (workflow, coordinator):
         sub.add_argument("--version", required=True, type=identifier)
         sub.add_argument("--snapshot", type=identifier, default=SNAPSHOT)
         sub.add_argument("--metadata-version", type=metadata_version, default="default")
+        sub.add_argument("--forecast-checkpoint", type=Path, default=REPO / "model_du_bao/best_model.pt",
+                         help="Local M10 checkpoint to pin on HDFS for the workflow or Coordinator")
         sub.add_argument("--enable-recovery", action="store_true")
         sub.add_argument("--model-version", default="none")
         sub.add_argument("--recovery-timeout", type=int, default=600, help="Recovery budget in seconds")
     info = commands.add_parser("info")
     info.add_argument("id", type=identifier)
+    outcome = commands.add_parser("outcome", help="Compare M06 and its verified M08 archive")
+    outcome.add_argument("id", type=identifier)
     ready = commands.add_parser("ready")
     ready.add_argument("--date", required=True, type=date.fromisoformat)
 
@@ -161,6 +204,9 @@ def main():
         deploy(args.version, reuse_sharelib=args.reuse_sharelib)
     elif args.command == "info":
         print(json.dumps(status(args.id), indent=2))
+    elif args.command == "outcome":
+        from M07.outcome import report
+        print(json.dumps(report(args.id), indent=2))
     elif args.command == "ready":
         sync(args.date)
     else:

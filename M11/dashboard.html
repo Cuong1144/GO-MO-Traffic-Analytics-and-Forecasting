@@ -17,6 +17,7 @@
   .lead, .muted, small { color: #47616e; }
   .project { color: #145f61; font-weight: 700; }
   .layout { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  section + section { margin-top: 28px; }
   article { min-width: 0; border: 1px solid #dce5e7; background: #fff; border-radius: 12px; padding: 18px; }
   article > h3:first-child { margin-top: 0; }
   form { display: flex; align-items: end; gap: 8px; flex-wrap: wrap; }
@@ -24,6 +25,7 @@
   input, select, button { font: inherit; border: 1px solid #a6bbc1; border-radius: 6px; padding: 8px 9px; background: white; color: inherit; }
   select { max-width: 100%; }
   input { width: 9rem; }
+  input[type="checkbox"] { width: auto; }
   button { background: #135f61; border-color: #135f61; color: #fff; font-weight: 600; cursor: pointer; }
   input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid #135f61; outline-offset: 2px; }
   .metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin: 12px 0; }
@@ -49,7 +51,7 @@
   <header>
     <p class="project">GO-MO</p>
     <h1>Thống kê giao thông trực tiếp</h1>
-    <p class="lead">Số đo cập nhật theo lô phút. Dự báo cập nhật khi M10 công bố lượt mới.</p>
+    <p class="lead">Số đo trực tiếp theo phút · Đối chiếu theo giờ với M08 · Dự báo theo mốc 15 phút</p>
     <p class="status" id="connection" role="status">Đang đọc thống kê…</p>
     <div id="demo" hidden>
       <p id="demo-description" class="muted"></p>
@@ -57,9 +59,14 @@
       <span id="demo-state" role="status"></span>
     </div>
   </header>
+  <section id="raw-panel" hidden>
+    <h2>Nguồn phát Kafka · M13</h2>
+    <p class="muted" id="raw-time"></p>
+    <p id="raw-sample"></p>
+  </section>
   <section aria-labelledby="observed-title">
     <div class="section-head">
-      <div><h2 id="observed-title">Số đo cảm biến</h2><p class="muted" id="observed-time">Đang chờ lô phút.</p></div>
+      <div><h2 id="observed-title">Số đo cảm biến · 1 phút</h2><p class="muted" id="observed-time">Đang chờ lô phút.</p></div>
       <form id="observe-form">
         <label>Luồng nhận<select id="stream"><option value="">Mới nhất</option></select></label>
         <label>ID cảm biến<input id="obs-id" inputmode="numeric" pattern="[0-9]{1,10}" placeholder="Ví dụ 800001"></label>
@@ -68,7 +75,7 @@
     </div>
     <div class="layout">
       <article>
-        <h3>Toàn mạng</h3>
+        <h3>Trực tiếp · Toàn mạng</h3>
         <div class="metrics" id="network-metrics"></div>
         <p class="muted" id="network-quality"></p>
         <h3>Lũy kế trong ngày của lô mới nhất</h3>
@@ -79,16 +86,32 @@
         <p class="muted" id="sensor-state"></p>
         <div class="metrics" id="sensor-metrics"></div>
         <div class="table-wrap">
+          <table><thead><tr><th>W1 · nhận/kỳ vọng</th><th>xe/giờ (n)</th><th>Chiếm dụng % (n)</th><th>km/h (n)</th></tr></thead>
+          <tbody id="sensor-windows"></tbody></table>
+        </div>
+        <div class="table-wrap">
           <table><thead><tr><th scope="col">Phút Madrid</th><th scope="col">xe/giờ</th><th scope="col">Chiếm dụng (%)</th><th scope="col">km/h</th></tr></thead>
           <tbody id="sensor-history"></tbody></table>
         </div>
       </article>
     </div>
   </section>
+  <section aria-labelledby="compare-title">
+    <h2 id="compare-title">Đối chiếu theo giờ · Toàn mạng</h2>
+    <p class="muted">Lượt xe ước tính từ các mốc 15 phút. Chỉ lấy số trực tiếp trừ số M08 khi khớp nguồn, giờ, đơn vị, độ phủ và quy tắc chất lượng.</p>
+    <div class="table-wrap">
+      <table><thead><tr><th>Đầu giờ Madrid · nguồn G01</th><th>Trực tiếp (xe)</th>
+        <th>Đã xác minh (xe)</th><th>Chênh lệch (xe)</th></tr></thead>
+        <tbody id="compare-hours"></tbody></table>
+    </div>
+  </section>
   <section aria-labelledby="forecast-title">
     <div class="section-head">
-      <div><h2 id="forecast-title">Dự báo M10</h2><p class="muted" id="forecast-time">Đang chờ lượt dự báo.</p></div>
+      <div><h2 id="forecast-title">Dự báo giao thông</h2><p class="muted" id="forecast-time">Đang chờ lượt dự báo.</p>
+        <p id="w3" class="muted" role="status"></p>
+        <p id="forecast-pending" class="warning" role="status"></p></div>
       <form id="forecast-form">
+        <label>Luồng dự báo<select id="forecast-stream"><option value="">Tất cả</option></select></label>
         <label>Lượt dự báo<select id="forecast-release"><option value="">Mốc chốt mới nhất</option></select></label>
         <label>ID cảm biến dự báo<input id="forecast-id" inputmode="numeric" pattern="[0-9]{1,10}" placeholder="Ví dụ 1001"></label>
         <button>Xem</button>
@@ -96,7 +119,8 @@
     </div>
     <div class="layout">
       <article>
-        <h3>Toàn mạng theo mốc dự báo</h3>
+        <h3 id="network-forecast-title">Dự báo sắp tới · Toàn mạng</h3>
+        <label><input type="checkbox" id="show-past"> Xem cả mốc đã qua</label>
         <p class="muted" id="forecast-counts"></p>
         <div class="table-wrap">
           <table><thead><tr><th scope="col">Mốc Madrid</th><th scope="col">TB xe/giờ</th><th scope="col">Min–max</th><th scope="col">TB chiếm dụng (%)</th></tr></thead>
@@ -112,6 +136,17 @@
       </article>
     </div>
   </section>
+  <section id="monitor" hidden>
+    <h2>Vận hành Kafka · M17</h2>
+    <p id="monitor-time" class="muted"></p>
+    <p id="monitor-alert" class="warning" role="status"></p>
+    <div class="metrics" id="monitor-metrics"></div>
+    <div class="table-wrap">
+      <table><thead><tr><th>Nhóm</th><th>Chưa đọc · P0 / P1 / P2</th>
+        <th>Tuổi bản chưa đọc lâu nhất</th><th>Tỷ lệ lỗi</th><th>Đến muộn</th></tr></thead>
+        <tbody id="monitor-rows"></tbody></table>
+    </div>
+  </section>
 </main>
 <script>
 "use strict";
@@ -122,8 +157,44 @@ const madridClock = new Intl.DateTimeFormat("vi-VN", {
   timeZone: "Europe/Madrid", year: "numeric", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
 });
 const wall = value => madridClock.format(new Date(value));
-const localClock = new Intl.DateTimeFormat("vi-VN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-const input = { stream: "", sensor: "", forecast_sensor: "", forecast_id: "" };
+const input = { stream: "", sensor: "", forecast_sensor: "", forecast_id: "", forecast_stream: "" };
+const requested = new URLSearchParams(location.search).get("replay");
+const replay = /^history_demo_[a-f0-9]{12}$/.test(requested) ? requested : null;
+const streamParam = new URLSearchParams(location.search).get("stream");
+const tracked = replay || (/^sim_[A-Za-z0-9_-]{1,81}$/.test(streamParam) ? streamParam : null);
+if (tracked) {
+  input.stream = input.forecast_stream = tracked;
+  byId("show-past").checked = true;
+}
+if (replay) {
+  byId("demo").hidden = false;
+  byId("demo-description").textContent = replay + " · M13 phát lại số đo mô phỏng 15 phút · G05 tự dự báo khi đủ lịch sử";
+  byId("demo-progress").max = 12;
+  byId("demo-progress").setAttribute("aria-label", "Số mốc 15 phút trong W3");
+}
+const percent = value => value == null ? "—" : number(value * 100, "%");
+const vehicles = new Intl.NumberFormat("vi-VN", {maximumFractionDigits: 8});
+const count = value => value == null ? "—" : vehicles.format(value);
+
+function comparison(rows) {
+  const states = {waiting:"Chờ đủ 60 phút", coverage:"Khác độ phủ", missing:"Thiếu lưu lượng",
+    source:"Chưa khớp nguồn hoặc giờ", unit:"Khác đơn vị", policy:"Khác quy tắc chất lượng"};
+  tableRows("compare-hours", rows, row => {
+    const flow = row.verified.traffic_intensity;
+    const details = [];
+    if (row.direct?.interpolated) details.push("Có nội suy trong nguồn phút");
+    for (const [metric, label] of Object.entries({traffic_intensity:"Lưu lượng",sensor_occupancy:"Độ chiếm dụng",avg_speed:"Tốc độ"})) {
+      const q = row.verified[metric];
+      if (q.interpolated) details.push(label + " có " + q.interpolated + " mốc nội suy");
+      if (q.recovered) details.push(label + " có " + q.recovered + " mốc khôi phục");
+    }
+    if (states[row.state]) details.push(states[row.state]);
+    return [wall(row.hour_madrid) + " · " + (row.source?.source_version.slice(0, 8) ?? "Chưa xác minh nguồn"),
+      count(row.direct?.passages) + " · " + (row.direct?.minutes ?? 0) + "/60 phút · "
+        + number(row.direct?.valid.traffic_intensity) + " mốc",
+      count(flow.passages) + " · " + flow.original + " mốc gốc", details.join(" · ") || count(row.delta)];
+  }, "Chưa có báo cáo M08 cho luồng này");
+}
 let request = 0;
 let previousRevision;
 let previousForecast;
@@ -176,6 +247,39 @@ function tableRows(id, rows, template, empty = "Chưa có dữ liệu") {
     for (const value of template(row)) tr.insertCell().textContent = value;
   }
 }
+function monitor(data) {
+  byId("monitor").hidden = !data;
+  if (!data) return;
+  byId("monitor-time").textContent = "Cập nhật " + new Date(data.at_ms).toLocaleString("vi-VN")
+    + (tracked ? " · Thời gian của " + tracked + " · Lag toàn cụm" : " · Thời gian của lần hoàn tất gần nhất ở mỗi nhánh");
+  byId("monitor-alert").textContent = [
+    ...(data.stale ? ["Bản giám sát đã cũ"] : []), ...data.alerts,
+    ...data.unavailable.map(x => "Chưa đọc được " + x.path),
+  ].join(" · ");
+  const latest = (rows, group) => (rows ?? []).filter(r => r.finished && (!tracked || r.stream === tracked) && (!group || r.branch === group))
+    .sort((a,b) => b.finished - a.finished)[0];
+  const w2 = latest(data.windows, "G04"), w3 = latest(data.windows, "G05");
+  const duration = v => v == null ? "—" : v < 1000 ? number(v," ms") : number(v/1000," s");
+  metrics("monitor-metrics", [
+    ["Chờ W2 · độ phủ lưu lượng", duration(w2?.wait_ms) + " · " + percent(w2?.coverage)],
+    ["Chờ W3 · độ phủ cặp đo", duration(w3?.wait_ms) + " · " + percent(w3?.coverage)],
+    ["Suy luận M10", duration(latest(data.windows?.filter(w => w.inference_ms != null),"G05")?.inference_ms)],
+    ["Phát đến M11 · số đo", duration(latest(data.windows,"G03")?.latency_ms)],
+    ["Phát đến M11 · dự báo", duration(latest(data.sinks,"G06")?.latency_ms)],
+    ["Phát đến HDFS · số đo", duration(latest(data.raw_hdfs)?.latency_ms)],
+    ["Phát đến HDFS · dự báo", duration(latest(data.sinks,"G07")?.latency_ms)],
+    ["Ghi và xác minh G07", duration(latest(data.sinks,"G07")?.work_ms)],
+  ]);
+  const groups = [...new Set(data.partitions.map(p => p.branch))];
+  tableRows("monitor-rows", groups, group => {
+    const parts = data.partitions.filter(p => p.branch === group).sort((a,b) => a.partition-b.partition);
+    const sum = k => parts.reduce((s,p) => s+(p[k] ?? 0),0);
+    const ages = parts.map(p => p.oldest_unread_ms).filter(t => t != null);
+    return [group + " · " + parts[0].group, parts.map(p => number(p.lag)).join(" / "),
+      duration(ages.length ? Math.max(...ages) : null), sum("records") ? percent(sum("errors")/sum("records")) : "—",
+      number(sum("late"))];
+  });
+}
 function observed(data) {
   const select = byId("stream");
   const streams = [...select.options].slice(1).map(option => option.value);
@@ -185,19 +289,23 @@ function observed(data) {
     select.value = input.stream;
   }
   if (!data.latest) {
-    byId("observed-time").textContent = "Đang chờ lô phút.";
+    byId("observed-time").textContent = replay && input.stream === replay
+      ? "Luồng 15 phút đi thẳng vào W2, không tính thống kê phút."
+      : "Đang chờ lô phút · Nguồn " + (data.selected_source ?? "auto");
     byId("network-quality").textContent = "";
     byId("sensor-title").textContent = "Từng cảm biến";
     byId("sensor-state").textContent = "";
     for (const id of ["network-metrics", "day-metrics", "sensor-metrics"]) metrics(id, []);
     tableRows("sensor-history", [], () => []);
+    tableRows("sensor-windows", [], () => []);
     return;
   }
   const latest = data.latest;
   const quality = latest.quality;
   const day = data.day_metrics;
-  byId("observed-time").textContent = "Lô " + wall(latest.event) + " giờ Madrid · Phiên bản " + data.revision
-    + " · Cập nhật " + localClock.format(new Date(latest.published_utc));
+  byId("observed-time").textContent = data.stream + " · " + latest.source.toUpperCase()
+    + " · Đo " + wall(latest.event) + " · Công bố " + wall(latest.published_utc)
+    + " (Madrid) · " + latest.data_version.slice(0,8) + " · Độ phủ " + percent(latest.coverage);
   metrics("network-metrics", [
     ["Cảm biến đã gửi", number(quality.received_sensors)],
     ["Cảm biến còn thiếu", number(quality.missing_sensors)],
@@ -226,15 +334,26 @@ function observed(data) {
     ["Lưu lượng TB 15 phút gần nhất", number(sensor.last_15_minutes.flow.mean, " xe/giờ")],
     ["Chênh lệch so với phút trước", number(sensor.flow_delta_previous_minute, " xe/giờ")],
   ] : []);
+  tableRows("sensor-windows", sensor ? Object.values(sensor.windows) : [], w => [
+    w.expected + " phút · " + w.received + "/" + w.expected + " · " + percent(w.coverage),
+    ...[w.flow, w.occupancy, w.speed].map(metric => number(metric.mean) + " (" + metric.valid + " · " + percent(metric.coverage) + ")"),
+  ]);
   tableRows("sensor-history", (sensor?.recent ?? []).slice().reverse(), row => [
     wall(row.event), number(row.flow), number(row.occupancy), number(row.speed),
   ]);
   if (previousRevision !== data.revision) markUpdate("observed-time");
   previousRevision = data.revision;
 }
-function forecast(data) {
+function forecast(data, sinks = []) {
   const select = byId("forecast-release");
-  const releases = data?.releases ?? [];
+  const streams = byId("forecast-stream");
+  const allReleases = data?.releases ?? [];
+  const names = [...new Set(allReleases.map(r => r.stream_id))];
+  if (names.join() !== [...streams.options].slice(1).map(o => o.value).join()) {
+    streams.replaceChildren(new Option("Tất cả", ""), ...names.map(n => new Option(n, n)));
+    streams.value = input.forecast_stream;
+  }
+  const releases = allReleases.filter(r => !input.forecast_stream || r.stream_id === input.forecast_stream);
   const ids = [...select.options].slice(1).map(option => option.value);
   if (ids.join() !== releases.map(row => row.id).join()) {
     const options = releases.map(row => new Option(row.origin + " (" + row.id.slice(0, 8) + ")", row.id));
@@ -250,17 +369,31 @@ function forecast(data) {
     return;
   }
   const release = data.release;
-  byId("forecast-time").textContent = "Mốc chốt " + release.origin_madrid + " giờ Madrid · Cập nhật "
-    + localClock.format(new Date(release.published_utc));
+  const age = release.age_seconds;
+  const elapsed = age < 60 ? number(age, " giây") : age < 3600 ? number(age/60, " phút")
+    : age < 86400 ? number(age/3600, " giờ") : number(age/86400, " ngày");
+  byId("forecast-time").textContent = release.stream_id + " · " + release.source.toUpperCase()
+    + " · Mốc chốt " + release.forecast_origin + " · Công bố " + wall(release.published_at)
+    + " (Madrid) · Tuổi bản dự báo " + elapsed + " · Cảm biến có lịch sử " + percent(release.coverage);
   byId("forecast-counts").textContent = number(release.sensors) + " cảm biến · "
     + number(release.horizons) + " mốc · " + number(release.rows) + " dự báo · Lượt " + release.id.slice(0, 8);
+  if (tracked === release.stream_id) {
+    const archived = sinks.some(s => s.branch === "G07" && s.stream === release.stream_id
+      && s.id === release.id && s.finished);
+    byId("forecast-counts").textContent += archived ? " · G07 đã lưu cùng mã" : " · Chờ xác nhận từ G07";
+    byId("forecast-counts").title = release.id;
+  }
   byId("forecast-sensor-title").textContent = "Dự báo cảm biến " + data.sensor.id;
-  tableRows("forecast-network", data.network, row => [
+  const all = byId("show-past").checked;
+  byId("network-forecast-title").textContent = all ? "Tất cả mốc · Toàn mạng" : "Dự báo sắp tới · Toàn mạng";
+  const network = all ? data.network : data.upcoming.network;
+  const points = all ? data.sensor.points : data.upcoming.points;
+  tableRows("forecast-network", network, row => [
     row.target, number(row.flow_mean), number(row.flow_min) + "–" + number(row.flow_max), number(row.occupancy_mean),
-  ]);
-  tableRows("forecast-sensor", data.sensor.points, row => [
+  ], "Không còn mốc tương lai trong lượt này");
+  tableRows("forecast-sensor", points, row => [
     row.target, "+" + row.horizon + " phút", number(row.flow), number(row.occupancy),
-  ], "ID này không có trong lượt dự báo");
+  ], network.length ? "ID này không có trong lượt dự báo" : "Không còn mốc tương lai trong lượt này");
   if (previousForecast !== release.id) markUpdate("forecast-time");
   previousForecast = release.id;
 }
@@ -272,8 +405,36 @@ async function refresh() {
     const result = await response.json();
     if (id !== request) return;
     if (!response.ok) throw new Error(result.error);
+    const raw = tracked && result.raw_preview?.event.stream_id !== tracked ? null : result.raw_preview;
+    byId("raw-panel").hidden = !raw;
+    if (raw) {
+      const e = raw.event;
+      const mode = e.interval_min === 15 ? "Giữ nguyên mốc 15 phút · không tính W1" : "Nguồn phút · chờ làm sạch";
+      byId("raw-time").textContent = e.stream_id + " · " + e.interval_min + " phút · " +
+        raw.time_madrid + " (Madrid) · " + mode;
+      byId("raw-sample").textContent = raw.acknowledged.toLocaleString("vi-VN") +
+        " bản ghi đã gửi · Mẫu thô cuối từ ID " + e.sensor_id + " · " +
+        number(e.traffic_intensity, e.units.traffic_intensity === "vehicles" ? " xe" : " xe/giờ") + " · " + number(e.sensor_occupancy, "%") +
+        " · " + number(e.avg_speed, " km/h");
+    }
     observed(result.observed);
-    forecast(result.forecast);
+    monitor(result.monitor);
+    comparison(result.comparisons);
+    forecast(result.forecast, result.monitor?.sinks);
+    if (replay) {
+      const slots = result.w3.find(w => w.stream === replay)?.slots ?? 0;
+      byId("demo-progress").value = slots;
+      byId("demo-state").textContent = "W3 · " + slots + "/12 mốc";
+    }
+    const states = {warming:"Đang tích lũy", waiting:"Chờ cảm biến", coverage:"Dưới ngưỡng độ phủ",
+      madrid:"Giờ Madrid không xác định duy nhất", queued:"Chờ gửi Kafka", published:"Đã phát", empty:"Thiếu dữ liệu"};
+    byId("w3").textContent = result.w3.map(w => w.stream + " · W3 " + w.slots + "/12 · "
+      + wall(w.event_time) + " · " + states[w.state] + " · " + w.received + "/" + w.expected
+      + " ID · ngoài mô hình " + w.outside + " · độ phủ W3 " + percent(w.coverage)).join(" | ")
+      || "W3 · Chưa nhận tiến độ từ G05";
+    byId("forecast-pending").textContent = (result.forecast_pending || []).map(p =>
+      "Đang chờ " + p.id.slice(0, 8) + " · " + p.received + "/" + p.total + " phần" +
+      (p.manifest ? "" : " · thiếu manifest")).join(" | ");
     demoProgress(result.demo, result.observed, result.forecast);
     byId("connection").textContent = "Đã kết nối · tự làm mới sau 2 giây";
     byId("connection").classList.remove("warning");
@@ -283,6 +444,13 @@ async function refresh() {
     byId("connection").classList.add("warning");
   }
 }
+byId("show-past").addEventListener("change", refresh);
+byId("forecast-stream").addEventListener("change", event => {
+  input.forecast_stream = event.target.value;
+  input.forecast_id = "";
+  byId("forecast-release").value = "";
+  refresh();
+});
 byId("observe-form").addEventListener("submit", event => {
   event.preventDefault();
   input.stream = byId("stream").value;

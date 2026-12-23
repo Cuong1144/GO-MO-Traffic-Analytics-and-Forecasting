@@ -1,0 +1,22 @@
+[Unit]
+Description=GO-MO M12 Kafka KRaft
+After=network.target
+
+[Service]
+User=gomo
+Group=gomo
+WorkingDirectory=/var/lib/gomo/kafka
+Environment=JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+Environment=LOG_DIR=/var/log/gomo/kafka
+Environment="KAFKA_HEAP_OPTS=-Xms256m -Xmx512m"
+ExecStart=/opt/gomo/kafka/bin/kafka-server-start.sh /etc/gomo/kafka/server.properties
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=90
+LimitNOFILE=65536
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -44,3 +44,8 @@ venv/
 *.pfx
 .DS_Store
 Thumbs.db
+
+# Local previews and lab credentials
+/tmp/preview/
+*.secret
+*.vhdx

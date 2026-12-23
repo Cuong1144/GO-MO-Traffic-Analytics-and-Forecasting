@@ -34,7 +34,8 @@ def raw_fingerprint(location):
 
 
 def prepare(work, window, snapshot, refresh, force, metadata_version="default", analytics_input="legacy",
-            enabled="false", model="none", timeout="600", cutoff="none", app="none", failure="none"):
+            enabled="false", model="none", timeout="600", cutoff="none", app="none", failure="none",
+            forecast_checkpoint=None):
     if f"{ROOT}/ready/" in window:
         window = hdfs("-cat", f"{window.rstrip('/')}/_READY").strip()
     match = re.search(r"(?:^|/)year=(\d{4})/month=(\d{2})/day=(\d{2})/hour=([0-2]\d)/?$", window)
@@ -56,6 +57,10 @@ def prepare(work, window, snapshot, refresh, force, metadata_version="default", 
     prep_receipt = receipt + "-shared-v1" if analytics_input == "shared" else receipt
     hdfs("-mkdir", "-p", work)
     if analytics_input == "coordinated":
+        if forecast_checkpoint is not None:
+            if not re.fullmatch(r"[0-9a-f]{64}", forecast_checkpoint):
+                raise ValueError("Invalid M10 checkpoint SHA-256")
+            state["forecast_checkpoint"] = forecast_checkpoint
         state.update(recovery=recovery.policy(enabled, model, timeout, cutoff, app), failure=failure,
                      raw_fingerprint=raw_fingerprint(traffic), receipt=receipt.replace(f"{ROOT}/done/", f"{ROOT}/done-v2/"))
         skipped = force != "true" and refresh != "true" and recovery.reuse_receipt(work, state)
@@ -122,7 +127,7 @@ def verify_clean_step(work, state, day, run_id, failure):
             raise RuntimeError(f"Verified Clean version differs from {destination}")
     else:
         put_checkpoint(json_bytes(manifest).decode("utf-8"), destination)
-    result = {"cleanVersion": manifest["clean_version"]}
+    result = {"cleanVersion": manifest["clean_version"], "cleanReady": destination}
     if options:
         ref = recovery.register(work, state, manifest)
         result.update(recovery.pin(work, run_id, state["recovery"], state=state, current=ref))

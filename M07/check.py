@@ -4,7 +4,7 @@ from email.utils import parsedate_to_datetime
 import json
 import time
 
-from control import ROOT, status
+from M07.control import ROOT, status
 from M06.pig.analytics import exists, hdfs
 
 
@@ -53,7 +53,7 @@ def check(job_id, expectation, limit):
     archive = f"/gomo/results/archive/{state['day_path']}/run_id={job_id}/manifest.json"
     if expectation == "clean-failure":
         require(job["status"] == "KILLED" and actions.get("verify-clean", {}).get("status") in ("ERROR", "FAILED")
-                and "clean-verified" not in actions and "plan-analytics" not in actions
+                and "clean-verified" not in actions and "forecast-m10" not in actions and "plan-analytics" not in actions
                 and not exists(ready) and not exists(archive), job)
         print(f"PASS Verify Clean rejected the run before Decision and publication: {job_id}")
         return
@@ -72,7 +72,20 @@ def check(job_id, expectation, limit):
         require(manifest["run_id"] == job_id and manifest["sensor_snapshot_id"] == state["snapshot"]
                 and manifest["sensor_metadata"] == state["sensor_metadata"] and set(manifest["partitions"]) == {state["hour"]}
                 and clean_version(manifest) == manifest["clean_version"], manifest)
-        required = (*required, "verify-clean", "clean-verified")
+        required = (*required, "verify-clean", "choose-recovery" if "recovery" in state else "clean-verified")
+        if state.get("forecast_checkpoint"):
+            from M07.recovery import checked_forecast, read_json
+
+            required = (*required, "forecast-m10")
+            forecast = checked_forecast(job_id, state["forecast_checkpoint"],
+                                        [{"marker": ready, "clean_version": manifest["clean_version"]}])
+            action = actions["forecast-m10"]
+            require(actions["verify-clean"]["transition"] == "forecast-m10"
+                    and action["transition"] == "choose-recovery", action)
+            captured = (action["data"] or "").replace("\\=", "=").splitlines()
+            require(all(f"{key}={forecast[key]}" in captured for key in ("forecast_id", "forecast_ready")), captured)
+            require(plan["forecast"] == read_json(plan["receipt"])["forecast"] == forecast, plan)
+            print(f"PASS M10 {forecast['forecast_id']} {forecast['forecast_ready']}")
     final_action = "recover-publication" if expectation == "recovered" else "verify-and-archive"
     required = (*required, final_action)
     if expectation == "refresh":

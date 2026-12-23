@@ -25,6 +25,7 @@
         <property><name>resourceManager</name><value>${resourceManager}</value></property>
         <property><name>snapshot</name><value>${snapshot}</value></property>
         <property><name>sensorMetadata</name><value>${sensorMetadata}</value></property>
+        <property><name>forecastCheckpointSha256</name><value>${forecastCheckpointSha256}</value></property>
         <property><name>analyticsRequest</name><value>none</value></property>
         <property><name>recoveryEnabled</name><value>${recoveryEnabled}</value></property>
         <property><name>recoveryModel</name><value>${recoveryModel}</value></property>

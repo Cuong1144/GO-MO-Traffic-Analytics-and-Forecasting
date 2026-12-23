@@ -24,7 +24,7 @@ GOMO_FORECAST_PYTHON="$PWD/.venv-m10/bin/python" bash M10/run.sh run \
 
 Thay `<workflow-id>` bằng ID thật trước khi chạy. Dùng `--catalog` khi catalog M07 đặt ở vị trí khác. Khi thử trên cụm, có thể dùng một cặp `--root` và `--database` riêng để công bố kết quả vào vùng nghiệm thu.
 
-Lệnh in một đối tượng JSON với `forecast_id`, `ready`, `origin`, `rows`, `sensors_with_history` và `reused`. Mã thoát khác 0 báo lượt chạy lỗi. Khi ghép vào M07, gọi lệnh này từ Shell Action sau `verify-clean` và truyền marker vừa công bố. [Workflow M07](../M07/workflow.xml)
+Lệnh in một đối tượng JSON với `forecast_id`, `ready`, `origin`, `rows`, `sensors_with_history` và `reused`. Mã thoát khác 0 báo lượt chạy lỗi. Trong [workflow M07](../M07/workflow.xml) từ `v17-m10`, Shell Action `forecast-m10` gọi trực tiếp `M10.batch.run` sau `verify-clean`. M07 ghi `ready` thành `forecast_ready` trong `forecast.json` và dữ liệu của action. [Chọn checkpoint và kiểm tra kết quả](../M07/README.md#M0714--dự-báo-ngay-sau-verify-clean)
 
 Trên GO-MO, `M10/run.sh` đọc Clean và kiểm tra sự tồn tại của tệp Forecast qua WebHDFS cục bộ. Các kiểm tra manifest, thời điểm công bố, số dòng và SHA-256 vẫn áp dụng. Có thể đặt `GOMO_FORECAST_WEBHDFS` thành địa chỉ WebHDFS của cùng cụm, hoặc truyền `--webhdfs ''` để dùng `hdfs dfs` cho các thao tác đọc.
 
@@ -42,7 +42,7 @@ GOMO_FORECAST_PYTHON="$PWD/.venv-m10/bin/python" bash M10/run.sh run \
   --checkpoint model_du_bao/best_model.pt --timings
 ```
 
-Mỗi worker chạy model cho toàn bộ cửa sổ được phân và giữ bản model đã nạp để xử lý các cửa sổ kế tiếp. M10 xử lý các yêu cầu đăng ký Hive lần lượt trong cùng một lệnh. JSON lô ghi `workers_started` và danh sách `results` có worker cùng `queue_wait_s` cho từng marker. Nếu một cửa sổ lỗi, M10 vẫn xử lý các cửa sổ khác, ghi lỗi theo marker và trả mã thoát khác 0. Hàng đợi nhận danh sách marker của lần gọi M10. Coordinator M07 đang triển khai chưa tự gọi lệnh này.
+Mỗi worker chạy model cho toàn bộ cửa sổ được phân và giữ bản model đã nạp để xử lý các cửa sổ kế tiếp. M10 xử lý các yêu cầu đăng ký Hive lần lượt trong cùng một lệnh. JSON lô ghi `workers_started` và danh sách `results` có worker cùng `queue_wait_s` cho từng marker. Nếu một cửa sổ lỗi, M10 vẫn xử lý các cửa sổ khác, ghi lỗi theo marker và trả mã thoát khác 0. Hàng đợi nhận danh sách marker của lần gọi M10. Mỗi Shell Action M07 chỉ nhận một marker của chính workflow đó.
 
 ## Đầu ra
 

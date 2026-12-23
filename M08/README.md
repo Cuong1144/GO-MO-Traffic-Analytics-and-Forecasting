@@ -77,3 +77,7 @@ wsl -d GO-MO -u gomo -- bash -lc 'source M00/env.sh && python3 -B -m tests.check
 Bản lưu `m08_20220101_v1` chứa đủ 5 đầu ra Hive và 5 đầu ra Pig, đối chiếu với 70.688 bản ghi Clean của 4.418 cảm biến trong các giờ 00–03 ngày 01/01/2022. Kiểm tra lưu lại cùng mã đã từ chối ghi đè. Hai nhánh và manifest được lưu cùng nhau tại `/gomo/results/archive/year=2022/month=01/day=01/run_id=m08_20220101_v1`. [Nhật ký đối chiếu](archive-result.log).
 
 Bộ demo đã xuất về `M08/outputs/2022-01-01/m08_20220101_v1/`. Sáu tệp dữ liệu trùng SHA-256 của bản lưu. Năm CSV có số dòng dữ liệu lần lượt là 4 theo giờ, 10 vị trí xếp hạng, 4 mức giao thông, 57 mẫu bất thường và 0 giai đoạn có dấu hiệu ùn tắc. [Tổng quan số liệu](outputs/2022-01-01/m08_20220101_v1/summary.json) · [Manifest](outputs/2022-01-01/m08_20220101_v1/manifest.json).
+
+## Liên kết bản lưu v3 với nguồn G01
+
+[sources.py](sources.py) được M11 gọi khi phát hiện bản lưu mới. Với từng giờ trong `analytics_input.json`, bộ đọc lần theo marker Clean đến phân vùng Raw đã chốt và kiểm tra biên nhận G01. [M11](../M11/README.md) lưu liên kết theo từng luồng và giờ. Không cần sửa manifest đã công bố hay triển khai lại workflow Oozie. Cần giữ các tham chiếu Clean, cửa sổ M07, Raw và biên nhận G01 trên HDFS để tạo lại liên kết.

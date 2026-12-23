@@ -25,6 +25,7 @@
       <argument>${recoveryEnabled}</argument><argument>${recoveryModel}</argument>
       <argument>${recoveryTimeout}</argument><argument>${recoveryCutoff}</argument>
       <argument>${app}</argument><argument>${failure}</argument>
+      <argument>${forecastCheckpointSha256}</argument>
       <file>${app}/step.sh#step.sh</file><archive>${app}/pipeline.tar.gz#pipeline</archive>
       <capture-output/>
     </shell>
@@ -78,6 +79,24 @@
       <exec>/bin/bash</exec><argument>step.sh</argument><argument>verify-clean</argument>
       <argument>${wf:id()}</argument><argument>${failure}</argument>
       <file>${app}/step.sh#step.sh</file><archive>${app}/pipeline.tar.gz#pipeline</archive>
+      <capture-output/>
+    </shell>
+    <ok to="forecast-m10"/><error to="failed"/>
+  </action>
+  <action name="forecast-m10">
+    <shell xmlns="uri:oozie:shell-action:1.0">
+      <resource-manager>${resourceManager}</resource-manager><name-node>${nameNode}</name-node>
+      <configuration>
+        <property><name>oozie.launcher.memory.mb</name><value>2048</value></property>
+      </configuration>
+      <exec>/bin/bash</exec><argument>step.sh</argument><argument>forecast-m10</argument>
+      <argument>${wf:id()}</argument>
+      <argument>${wf:actionData('verify-clean')['cleanReady']}</argument>
+      <argument>${wf:actionData('verify-clean')['cleanVersion']}</argument>
+      <argument>${forecastCheckpointSha256}</argument>
+      <file>${app}/step.sh#step.sh</file>
+      <file>${nameNode}/gomo/oozie/m07/checkpoints/${forecastCheckpointSha256}.pt#forecast.pt</file>
+      <archive>${app}/pipeline.tar.gz#pipeline</archive>
       <capture-output/>
     </shell>
     <ok to="choose-recovery"/><error to="failed"/>

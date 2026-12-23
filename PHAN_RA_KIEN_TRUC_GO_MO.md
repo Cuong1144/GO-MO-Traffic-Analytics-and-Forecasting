@@ -1,6 +1,16 @@
 # Phân rã kiến trúc pipeline GO-MO
 
-Kiến trúc cập nhật gồm **1 module hạ tầng và 11 module nghiệp vụ**. M01–M08 tiếp tục dùng mã hiện có. **M09** phụ trách chuẩn bị dữ liệu cho mô hình, khôi phục số đo đã thiếu và công bố kết quả. M07 điều phối nhánh này sau khi xác minh Clean, rồi chốt bộ đầu vào chung trước khi Fork Hive/Pig. M08 kiểm tra và lưu kết quả theo đúng đầu vào đã chốt. **M10** dự báo lưu lượng và độ chiếm dụng trong 3 giờ tới từ Clean đã xác minh. **M11** thống kê trực tiếp số đo theo lô phút và đầu ra dự báo sau khi từng nguồn công bố tệp đã hoàn tất.
+**[Sơ đồ tổng GO-MO · Kafka và kiến trúc Lambda](./pipeline-go-mo-lambda.html)** · [Ảnh PNG độ phân giải cao](./pipeline-go-mo-lambda.png) · [Bảy Consumer Group](#consumer-groups) · [Ba cửa sổ thời gian](#windows) · [Nghiệm thu Kafka](#kafka-tests)
+
+**Thiết kế đã chọn** gồm 18 module M00–M17. Kafka phân phối cùng một luồng đo cho hai nhánh độc lập. M11 phục vụ số liệu mới nhất và cho phép đối chiếu với kết quả theo lô. Bảng dưới mô tả kiến trúc đích.
+
+| Tầng | Luồng xử lý | Kết quả |
+|---|---|---|
+| Xử lý theo lô (Batch Layer) | G01 lưu nguồn gốc. M02–M05 chuẩn bị dữ liệu theo giờ và ghép danh mục cảm biến. M07 điều phối M09 khi cần khôi phục, M06 chạy Hive/Pig và M08 kiểm chứng. | Lịch sử trên HDFS, bảng Hive và bản lưu có thể truy vết. M10 có thể chạy lại trên Clean đã xác minh. |
+| Xử lý tức thời (Speed Layer) | G02 làm sạch. G03 cập nhật thống kê từng phút. G04 tổng hợp theo khoảng 15 phút. G05 ghép cửa sổ toàn mạng và gọi mô hình M10. | Thống kê trượt và dự báo mới mỗi khi chốt được một mốc 15 phút. |
+| Cung cấp kết quả (Serving Layer) | M11 đọc SQLite do G03 và G06 cập nhật. G07 lưu dự báo vào HDFS/Hive độc lập với G06. | Dashboard và API hiển thị số đo, dự báo, độ phủ và thời điểm công bố. Kết quả M08 dùng để đối chiếu khi đã xác minh. |
+
+**Trạng thái triển khai.** M00–M17 đã có mã nguồn. M11 theo dõi HDFS và có thể xem trước mẫu thô đã gửi từ M13. Workflow M07 từ `v17-m10` tự gọi M10 theo lô sau Verify Clean. M12 đã có hạ tầng Kafka trên WSL2. M14 đã chốt W1 cho M11 và phát W2. M15 đã chạy G05 với checkpoint thật. M17 đã kiểm thử phục hồi sau gián đoạn trên Kafka. Các sơ đồ dưới đây mô tả từng phần của hệ thống trước khi bổ sung Kafka.
 
 [Sơ đồ GO-MO với Graph WaveNet và Oozie](./pipeline-go-mo-graphwavenet.html) · [Sơ đồ kết nối nhánh dự báo M10](./pipeline-go-mo-forecast.html) · [Sơ đồ kiến trúc gốc](./mermaid-diagram.png)
 
@@ -16,25 +26,32 @@ Kiến trúc cập nhật gồm **1 module hạ tầng và 11 module nghiệp v�
 | M05 | Làm sạch và kết hợp dữ liệu | Hive, Tez, ORC | Clean, bảng chất lượng và manifest phiên bản | Xác minh phân vùng đích và cung cấp manifest cho M07 ghi `_CLEAN_READY`. |
 | **M09** | **Khôi phục số đo** | **Hive, Tez, Graph WaveNet, PyTorch** | **Recovered Data và `_RECOVERED_READY`** | Đã triển khai chạy lô và đăng ký gói mô hình huấn luyện trên mẫu GO-MO. |
 | **M10** | **Dự báo giao thông** | **Python, PyTorch, SparseGWN-STID, PyArrow, HDFS, Hive** | **Forecast Data và `_FORECAST_READY`** | Có lệnh chạy lô và ca nghiệm thu trên cụm với checkpoint thật. |
-| **M11** | **Thống kê giao thông trực tiếp** | **Python, HDFS, SQLite** | **Dashboard và API cho toàn mạng và từng cảm biến** | Tiếp nhận lô phút M02 và bản công bố M10. [Cách chạy](M11/README.md) |
+| **M11** | **Thống kê giao thông trực tiếp** | **Python, HDFS, Kafka, SQLite** | **Dashboard và API cho toàn mạng và từng cảm biến** | Chọn nguồn theo luồng, xem W1 và đối chiếu M08 v3. [Cách chạy](M11/README.md) |
 | M06 | Phân tích dữ liệu | Hive, Pig, Tez | ORC theo lượt chạy, manifest, kết quả và độ phủ | Dùng Clean đã xác minh và số khôi phục được chọn theo manifest. |
-| M07 | Điều phối quy trình | Oozie | Coordinator, workflow, manifest đầu vào và trạng thái action | Mã workflow có Verify Clean, Decision và sub-workflow M09. Điểm gọi M10 sau Verify Clean là hạng mục tích hợp. |
+| M07 | Điều phối quy trình | Oozie | Coordinator, workflow, manifest đầu vào và trạng thái action | [Workflow M07](M07/README.md) có Verify Clean, Shell Action M10, Decision và sub-workflow M09. |
 | M08 | Lưu trữ và kiểm tra kết quả | HDFS, Hive, Python | Bản lưu kiểm chứng theo lượt chạy | Đối chiếu Hive/Pig theo manifest Clean hoặc Clean + Recovered và phục hồi công bố theo checksum. |
+| M12 | Hạ tầng sự kiện | Kafka, KRaft | Topic, partition và chính sách lưu | [Đã kiểm thử trên GO-MO](M12/README.md) |
+| M13 | Phát số đo | Python, Kafka Producer | `gomo.traffic.raw` | [Đã kiểm thử ba nguồn](M13/README.md) |
+| M14 | Làm sạch, thống kê và tổng hợp | Python, Kafka, SQLite | Số liệu W1, topic Clean và mốc W2 | [Đã kiểm thử G02–G04](M14/README.md) |
+| M15 | Dự báo trực tiếp | Python, PyTorch, M10 | Cửa sổ W3 và `gomo.forecast` | [Đã kiểm thử G05](M15/README.md) |
+| M16 | Lưu trữ và chuyển kết quả cho M11 | Kafka, Flume, HDFS, Hive, SQLite | Dữ liệu gốc, bản dự báo đã lưu và dữ liệu hiển thị | [Đã kiểm thử G01, G06, G07](M16/README.md) |
+| M17 | Giám sát và cảnh báo | Chỉ số Kafka và nhật ký ứng dụng | Độ trễ từng nhánh, độ phủ và lỗi | [Đã kiểm thử G01–G07](M17/README.md) |
 
-**Luồng thực thi**
+**Chi tiết luồng Hadoop theo lô.** Luồng CSV trực tiếp được giữ để nạp lịch sử. Trong kiến trúc Lambda, G01 cũng cấp lô cho M02 sau khi chuẩn hóa tần suất. M09 khôi phục các số đo quá khứ cho phân tích. M10 dự báo các mốc tương lai từ Clean. M15 chỉ tái sử dụng phần suy luận của M10.
 
 ```text
 Traffic CSV → M02 Flume → M04 Raw Traffic ─┐
 Sensors CSV → M03 Sqoop → M04 Raw Sensors ─┴→ M05 Clean
 
 M05 Clean → M07 Verify Clean → _CLEAN_READY
-├─ Nhánh dự báo khi tích hợp
-│  └─ M10 Chuẩn bị cửa sổ → SparseGWN-STID → HDFS Forecast và _FORECAST_READY
-└─ Oozie Decision
-   ├─ Bỏ qua khôi phục → Plan Analytics chọn Clean đã xác minh
-   └─ M09 Khôi phục → Verify & Publish
-      ├─ OK và _RECOVERED_READY hợp lệ → Plan Analytics chọn Clean + Recovered Data
-      └─ Lỗi hoặc hết thời gian → Plan Analytics chọn Clean đã xác minh
+   ↓
+M10 Chuẩn bị cửa sổ → SparseGWN-STID → HDFS Forecast và _FORECAST_READY
+   ↓
+Oozie Decision
+├─ Bỏ qua khôi phục → Plan Analytics chọn Clean đã xác minh
+└─ M09 Khôi phục → Verify & Publish
+   ├─ OK và _RECOVERED_READY hợp lệ → Plan Analytics chọn Clean + Recovered Data
+   └─ Lỗi hoặc hết thời gian → Plan Analytics chọn Clean đã xác minh
 
 Plan Analytics → Oozie Fork → M06 Hive và Pig → Oozie Join
 Oozie Join → M08 Verify & Archive → HDFS Results
@@ -211,6 +228,8 @@ Raw Traffic được phân vùng theo giờ ghi nhận Madrid trong bản ghi. C
 
 [Cách chạy M10](./M10/README.md) · [Sơ đồ điểm nối](./pipeline-go-mo-forecast.html) · [Bộ kiểm thử](./M10/test_m10.py)
 
+**Hai cách gọi mô hình.** Luồng lô dưới đây đọc Clean từ HDFS. Trong luồng Kafka, M15 dựng cửa sổ W3 và gọi [Predictor.predict_at](./M10/inference.py) trực tiếp. G06 có thể công bố kết quả trước khi G07 hoàn tất ghi Hive.
+
 **Đầu vào** — Dấu `_CLEAN_READY` do M07 công bố, các phân vùng `gomo_clean.traffic_enriched` đã xác minh, catalog Clean của M07 và checkpoint `model_du_bao/best_model.pt`. M10 dùng mốc gần nhất trong giờ đích có đủ cả hai số đo cho ít nhất một cảm biến thuộc checkpoint.
 
 **Luồng dữ liệu** — M05 Clean → M07 Verify Clean → M10 chọn 12 mốc cách nhau 15 phút → SparseGWN-STID trên PyTorch → kiểm tra và công bố HDFS Forecast.
@@ -225,7 +244,7 @@ Raw Traffic được phân vùng theo giờ ghi nhận Madrid trong bản ghi. C
 
 **Đầu ra** — `gomo_forecast.traffic_predictions` trỏ tới ORC Snappy dưới `/gomo/forecast/forecast_id=<sha256>/data/`. Mỗi dòng gồm mã cảm biến, mốc chốt, mốc dự báo, số phút dự báo trước, lưu lượng (xe/giờ) và độ chiếm dụng (%). Một lượt với checkpoint hiện có tạo **53.268 dòng** cho 4.439 cảm biến. Manifest ghi các phiên bản Clean, SHA-256 của checkpoint, độ phủ cửa sổ và checksum ORC.
 
-**Xử lý lỗi và nghiệm thu** — Lô báo lỗi khi dữ liệu Clean sai checksum, giờ đích có 0 cảm biến thuộc checkpoint ghi đủ hai số đo hoặc lưới giờ Madrid có mốc mơ hồ hay không tồn tại. Kiểm thử cục bộ đạt 4/4 ca với ORC và checkpoint thật, dùng HDFS và Hive mô phỏng. Ca đối chiếu cho kết quả khớp notebook trên toàn bộ 53.268 dòng. Nghiệm thu trên cụm gồm một lượt M07 gọi M10 sau Verify Clean, đọc lại phân vùng Hive, kiểm tra `_FORECAST_READY` và thử chạy lại sau lỗi công bố.
+**Xử lý lỗi và nghiệm thu** — Lô báo lỗi khi dữ liệu Clean sai checksum, giờ đích có 0 cảm biến thuộc checkpoint ghi đủ hai số đo hoặc lưới giờ Madrid có mốc mơ hồ hay không tồn tại. Ca đối chiếu cho kết quả khớp notebook trên toàn bộ 53.268 dòng. Ngày 12/12/2026, [kiểm thử trên cụm](tests/check_m07_forecast.py) xác minh M07 gọi M10 ngay sau Verify Clean. Hive trả đủ 4.439 cảm biến ở cả 12 chân trời. Trong vùng thử riêng, khi đăng ký Hive lỗi, M10 chưa ghi `_FORECAST_READY`. Lượt sau dùng lại đúng ORC và `forecast_id`. [Kết quả trên máy GO-MO](tests/runtime/m07_m10/acceptance.json)
 
 ### M06. Phân tích dữ liệu
 
@@ -274,7 +293,7 @@ Pig trên Tez đã phân tích 70.688 mẫu từ HDFS Clean và kiểm tra đủ
 | Oozie Coordinator | Xét lịch mỗi 15 phút và chờ giờ Raw đã công bố | Kích hoạt workflow theo giờ đã đóng |
 | Verify Clean và Oozie Decision | Sau khi Clean được ghi | Xác minh Clean rồi chọn chạy khôi phục hoặc đi thẳng tới Plan Analytics |
 | Oozie Sub-workflow | Khi khôi phục được bật và đủ ngữ cảnh | Gọi Hive2 Action, Shell Action chạy PyTorch và Verify & Publish |
-| Shell Action dự báo | Sau Verify Clean, khi tích hợp M10 | Truyền `_CLEAN_READY` và checkpoint cho M10 |
+| Shell Action dự báo | Ngay sau Verify Clean, trước Decision M09 | Truyền `_CLEAN_READY`, phiên bản Clean và checkpoint cho M10, lưu kết quả vào `forecast.json` |
 | Plan Analytics và Fork | Sau khi đã có kết quả hoặc quyết định dùng Clean | Chốt phiên bản chung, dựng đầu vào M06 rồi khởi chạy Hive và Pig |
 
 - [x] **M07.1** Cấu hình Coordinator chạy mỗi 15 phút và xác định khoảng dữ liệu cần xử lý cho từng lần chạy.
@@ -290,7 +309,7 @@ Pig trên Tez đã phân tích 70.688 mẫu từ HDFS Clean và kiểm tra đủ
 - [x] **M07.11** Định nghĩa rõ hai đường về Plan Analytics. Đường `OK` yêu cầu child workflow hoàn tất và kiểm tra `_RECOVERED_READY` khớp lượt chạy. Đường bỏ qua hoặc lỗi dùng Clean đã xác minh và ghi lý do. Ca không có ô đủ điều kiện trả về trạng thái riêng để chốt Clean.
 - [x] **M07.12** Chốt manifest đầu vào theo `run_id` trước Fork và gọi M06 dựng ORC chung. Manifest ghi phạm vi giờ của **toàn bộ lần phân tích**, gồm cả các giờ đã có trước đó khi tổng hợp theo ngày. Mỗi giờ ghi phiên bản Clean, dữ liệu khôi phục được chọn nếu có và lý do khi chỉ dùng Clean.
 - [x] **M07.13** Xử lý chạy lại theo phiên bản. Lượt chạy trùng cùng cửa sổ, snapshot và cấu hình đã công bố có thể dùng lại biên nhận. Khi thay đổi đầu vào, chính sách khôi phục hoặc mô hình, chạy phiên bản mới có định danh riêng. Lượt đã chốt Clean dự phòng giữ nguyên manifest nếu một tác vụ con kết thúc muộn.
-- [ ] **M07.14** Tích hợp Shell Action gọi M10 sau `verify-clean`. Truyền marker Clean vừa công bố, cấu hình checkpoint và ghi nhận `forecast_id` cùng đường dẫn `_FORECAST_READY`.
+- [x] **M07.14** [Shell Action `forecast-m10`](M07/workflow.xml) nhận marker và phiên bản từ `verify-clean`. [M07](M07/forecast.py) kiểm tra SHA-256 của checkpoint, gọi M10 và ghi `forecast_id` cùng đường dẫn `_FORECAST_READY` vào dữ liệu action và `forecast.json` của workflow.
 
 **Đầu ra** — Coordinator, workflow cha/con, manifest đầu vào của Hive/Pig, trạng thái action và biên nhận công bố theo lượt chạy.
 
@@ -343,10 +362,92 @@ Coordinator đã kích hoạt workflow từ dấu hoàn tất M02. Lượt thàn
 
 Bản lưu `m08_20220101_v1` đã đối chiếu 10 đầu ra với 70.688 mẫu Clean của bốn giờ ngày 01/01/2022. [Quy ước lưu, kết quả kiểm tra và bộ dữ liệu demo](M08/README.md).
 
+### M11. Thống kê và hiển thị dự báo
+
+[Cách chạy M11](./M11/README.md) · [Tiếp nhận dữ liệu](./M11/realtime.py) · [Giao dịch SQLite](./M11/store.py)
+
+- [x] **M11.1** Đọc `minute-ready` của M02 và `_FORECAST_READY` của M10 qua hai luồng độc lập. Lưu từng phút và từng lượt dự báo bằng giao dịch SQLite. Dashboard và API đọc toàn mạng hoặc một cảm biến.
+- [x] **M11.2** Cho phép chọn nguồn HDFS hoặc Kafka theo luồng. G03 chốt lô phút cho `apply_minute()`. G06 tập hợp đủ bản dự báo cho `apply_forecast()`. Bổ sung thông tin nguồn và phiên bản để đọc lại cùng dữ liệu qua HDFS không làm tăng tổng.
+- [x] **M11.3** Mở rộng truy vấn 15 phút hiện có sang W1. Hiển thị thời gian đo, thời gian công bố, độ phủ và tuổi bản dự báo. Khi M08 có kết quả, đối chiếu các chỉ tiêu cùng đơn vị, khoảng giờ, nguồn và quy tắc chất lượng. Hiển thị riêng số trực tiếp và số đã xác minh, tránh cộng hai lần cùng một khoảng.
+
+### M12. Hạ tầng Kafka
+
+[M00 cấp môi trường](M00/kafka/setup.sh). [M12](M12/README.md) dùng một broker KRaft và ba partition cho mỗi topic. Raw, Clean và Forecast lưu tối đa theo mốc 24 giờ, dữ liệu 15 phút và DLQ theo mốc 72 giờ. Giới hạn dung lượng từng partition có thể làm ngắn lịch sử đọc bù. Một broker chưa có dự phòng khi máy chủ ngừng hoạt động.
+
+<a id="consumer-groups"></a>
+
+#### Bảy Consumer Group
+
+Một nhóm có tiến độ đọc riêng trên từng partition. Hai nhóm đăng ký cùng topic đều nhận toàn bộ luồng. Bên trong mỗi nhóm, các worker chia nhau các partition. Khởi đầu với một consumer mỗi nhóm trên WSL2. Khi tăng worker, chuyển cả trạng thái cửa sổ theo partition được phân công lại.
+
+| Nhóm và module | `group.id` | Topic đọc | Xử lý và nơi nhận |
+|---|---|---|---|
+| G01 · M16 | `gomo-raw-archive` | `gomo.traffic.raw` | Lưu nguồn trên HDFS, chuẩn bị lô giờ cho M02. |
+| G02 · M14 | `gomo-cleaning` | `gomo.traffic.raw` | Kiểm tra, loại trùng và phát `gomo.traffic.clean`. |
+| G03 · M14 | `gomo-statistics` | `gomo.traffic.clean` | Chốt thống kê W1 vào SQLite cho M11. |
+| G04 · M14 | `gomo-aggregation` | `gomo.traffic.clean` | Tổng hợp W2 hoặc giữ nguyên mốc lịch sử 15 phút, phát `gomo.traffic.15m`. |
+| G05 · M15 | `gomo-inference` | `gomo.traffic.15m` | Ghép W3 toàn mạng, gọi M10 và phát `gomo.forecast`. |
+| G06 · M16 | `gomo-forecast-serving` | `gomo.forecast` | Kiểm tra đủ một lượt, ghi SQLite cho M11. |
+| G07 · M16 | `gomo-forecast-archive` | `gomo.forecast` | Xác minh và lưu ORC, manifest, phân vùng Hive và dấu hoàn tất. |
+
+### M13. Phát số đo và phát lại lịch sử
+
+[Lệnh chạy và schema](M13/README.md) · [Kiểm thử trên Kafka](tests/check_m13.py). M11 xem trước dữ liệu qua tệp JSON của producer. G03 và G04 xử lý các cờ `w1_eligible` và `w2_mode` trong M14.
+
+- [x] **M13.1** Chuyển số đo từ cảm biến, trình mô phỏng hoặc CSV thành sự kiện có `schema_version`, `stream_id`, `event_id`, `sensor_id`, `event_time`, `ingested_at`, `interval_min`, số đo, đơn vị và cờ chất lượng. Dùng `sensor_id` làm khóa phân vùng. Ghi thời gian có múi giờ, xử lý theo thời điểm đo và quy đổi sang Madrid khi lập báo cáo.
+- [x] **M13.2** Sắp CSV lịch sử theo thời gian trước khi phát vì tệp gốc nhóm theo cảm biến. Đánh dấu nguồn 15 phút để G04 bỏ qua phép tổng hợp lần hai. M11 hiển thị đúng độ phân giải nguồn. Chỉ tính W1 theo phút khi có số đo phút.
+- [x] **M13.3** Dùng ID trong checkpoint cho demo dự báo. [Simulator M02](./M02/simulate_sensors.py) bắt đầu từ 800001, ngoài danh sách ID hiện tại. Tách luồng mô phỏng và luồng lịch sử bằng `stream_id`. Duy trì khả năng phát nhanh mà vẫn giữ thời điểm đo gốc.
+
+### M14. Làm sạch và tổng hợp theo thời gian đo
+
+[Hướng dẫn M14](M14/README.md) · [Kiểm thử trên Kafka](tests/check_m14.py). G02 làm sạch và cách ly xung đột, G03 chốt phút vào SQLite của M11, G04 xuất W2. W3 thuộc M15.
+
+G02 kiểm tra schema, ID, miền giá trị, cờ lỗi và nội suy. Giữ số 0 hợp lệ, đánh dấu từng chỉ số thiếu và ghi lý do loại. Dùng khóa `(stream_id, sensor_id, event_time, interval_min)` để nhận biết bản gửi lại. Cách ly bản xung đột cùng phiên bản trong `gomo.dlq`. G03 áp dụng quy tắc quan sát của M11. G04 giữ quy tắc đơn vị và nhãn thời gian tương thích với dữ liệu huấn luyện.
+
+<a id="windows"></a>
+
+#### Ba cửa sổ thời gian
+
+| Cửa sổ | Nơi giữ trạng thái | Phạm vi và bước dịch | Ví dụ và đầu ra |
+|---|---|---|---|
+| **W1 · Trượt** | M14/G03, SQLite của M11 | Theo cảm biến và luồng, dài 5, 15, 30 hoặc 60 phút, dịch 1 phút | Lúc 10:04, trung bình 5 phút dùng 10:00–10:04. Lúc 10:05 bỏ 10:00, thêm 10:05. Mỗi chỉ số có số mẫu hợp lệ riêng. |
+| **W2 · Cố định, không chồng lấn** | M14/G04 | Từng cảm biến, 15 phút, dịch 15 phút | Khoảng `[10:00, 10:15)` gồm 10:00–10:14. Phát một bản ghi nhãn 10:00 kèm số mẫu hợp lệ và độ phủ. |
+| **W3 · Trượt toàn mạng** | M15/G05 | 12 mốc liên tiếp cách 15 phút, dịch 1 mốc | Từ 07:15–10:00 dịch sang 07:30–10:15. Giữ 11 ma trận cũ, thêm một ma trận mới rồi gọi M10 một lần. |
+
+**Chốt cửa sổ.** Tổng hợp các giá trị lưu lượng dạng xe/giờ bằng trung bình các mẫu hợp lệ. Nếu nguồn đếm số xe, quy đổi theo thời lượng quan sát trước khi so sánh. Với dữ liệu đủ, đối chiếu kết quả làm tròn với M02. Ghi cả số mẫu kỳ vọng và số thực nhận. Ngưỡng độ phủ và thời gian chờ bản ghi muộn cần được hiệu chỉnh khi thử tải.
+
+**Đọc đúng mốc dự báo.** Theo quy ước M02, nhãn 10:00 là đầu khoảng. W2 chỉ chốt sau 10:15 và khoảng chờ nếu có. M10 tính đích đầu tiên bằng nhãn 10:00 cộng 15 phút. Khi dashboard nhận kết quả, đích 10:15 có thể đã qua. M11 phải phân biệt `forecast_origin`, `target_time` và `published_at`, chỉ xếp các đích còn ở tương lai vào phần dự báo sắp tới.
+
+### M15. Dự báo trên cửa sổ toàn mạng
+
+1. **Khởi tạo.** Nạp một lần `model_du_bao/best_model.pt`. Có thể lấy trước 11 mốc từ Kafka hoặc Clean đã xác minh, cùng nguồn, phiên bản metadata và liền kề mốc mới. Nếu chưa có lịch sử phù hợp, hiển thị tiến độ tích lũy W3.
+2. **Đồng bộ.** Một consumer G05 đọc mọi partition. Gom theo luồng và thời điểm, chốt khi nhận đủ hoặc hết thời gian chờ đã cấu hình. Khi phát lại, dùng tiến độ thời gian của nguồn và tín hiệu kết thúc dữ liệu. Không coi một partition hoàn tất là toàn mạng đã đủ.
+3. **Dựng tensor.** Xếp ID theo `predictor.sensor_ids`. Giữ đủ lưới 15 phút kể cả khi mất một mốc. Đặt NaN cho ô thiếu để M10 tạo mặt nạ. ID ngoài checkpoint vẫn được thống kê riêng. Nếu độ phủ dưới ngưỡng, ghi lý do và dừng lượt đó. Giữ kiểm tra mốc giờ Madrid mơ hồ của [M10](./M10/inputs.py).
+4. **Suy luận.** Gọi `predict_at(values, origin)` với tensor `12 × 4.439 × 2` gồm lưu lượng và độ chiếm dụng. Mô hình cần đủ trục cảm biến để sử dụng đồ thị. Nếu cần chạy song song, phân công theo các cửa sổ toàn mạng hoàn chỉnh.
+5. **Phát kết quả.** Chia 53.268 dòng thành các phần có `forecast_id`, `part_index`, `part_count` và checksum. Kèm manifest ghi luồng, mốc chốt, phiên bản đầu vào, checkpoint, độ phủ và số dòng kỳ vọng. G06 và G07 kiểm tra đủ các phần, 4.439 ID và 12 chân trời trước khi công bố độc lập.
+
+### M16. Lưu trữ và chuyển kết quả cho M11
+
+[Hướng dẫn và định dạng dự báo](M16/README.md) · [Kiểm thử tích hợp](tests/check_m16.py). G01 dùng danh sách cảm biến khai báo để chốt giờ. G06 và G07 đã nhận hai lượt dự báo trực tiếp từ [G05](M15/README.md).
+
+- [x] **G01 · Lưu nguồn.** Lưu nguyên sự kiện theo luồng, ngày và giờ trong vùng riêng trên HDFS. Với dữ liệu phút, tổng hợp lại từ nguồn theo quy tắc W2 để tạo lô có mốc 15 phút. Với CSV 15 phút, giữ nguyên độ phân giải. Chỉ chuyển lô giờ hoàn tất qua M02 Flume vào M04. M03 cấp snapshot Sensors cho M05. Tránh để hai đường nạp cùng ghi một phân vùng.
+- [x] **G06 · Phục vụ.** Ghi các phần dự báo vào vùng tạm bền vững. Công bố trọn lượt bằng giao dịch SQLite sau kiểm tra. Nếu thiếu phần, dashboard giữ bản hoàn chỉnh gần nhất và ghi trạng thái chờ.
+- [x] **G07 · Lưu dự báo.** Ghi ORC và manifest, xác minh phân vùng Hive rồi công bố `_FORECAST_READY`. Ghi rõ nguồn stream và phiên bản cửa sổ trong manifest. Mở rộng bộ đọc khi thay đổi schema, giữ tương thích với các manifest lô M10.
+
+### M17. Giám sát và phục hồi
+
+[Cách chạy M17](M17/README.md) · [Kiểm thử phục hồi](tests/check_m17.py) · [Kết quả sau khi đọc bù](tests/runtime/m17/m17_cd80c90b6d63/final.json)
+
+- [x] Theo dõi số bản ghi chưa đọc theo nhóm và partition, tuổi sự kiện, tỷ lệ lỗi, độ phủ, thời gian chờ W2/W3, thời gian suy luận và độ trễ đến M11. Đo riêng độ trễ lưu HDFS. Khi phát lại lịch sử, tính độ trễ vận hành từ lúc phát, tránh trừ trực tiếp thời gian đo lịch sử.
+- [x] Lưu trạng thái cửa sổ, định danh đã xử lý và vị trí đọc theo partition trước khi xác nhận offset. Khi khởi động lại, khôi phục trạng thái rồi phát lại phần còn thiếu. Với thao tác ghi ngoài Kafka, dùng khóa duy nhất và giao dịch để lần thử lại không cộng trùng.
+- [x] Ghi nhận bản đến sau khi chốt để đối chiếu theo lô. Nếu cần hiệu chỉnh, tạo phiên bản mới liên kết bản trước. Cảnh báo khi Kafka sắp hết thời hạn lưu dữ liệu chưa đọc.
+
 ## 3. Dữ liệu bàn giao giữa các module
 
 | Dữ liệu hoặc tín hiệu | Module ghi | Module đọc | Điều kiện bàn giao |
 |---|---|---|---|
+| Sự kiện Kafka và cửa sổ | M13, M14, M15 | G01–G07 theo [bảng định tuyến](#consumer-groups) | Phân biệt luồng, độ phân giải và phiên bản. Chốt theo [W1–W3](#windows). |
+| Thống kê và dự báo trực tiếp | M14/G03, M16/G06 | M11 | Giao dịch SQLite đã hoàn tất cho từng phút hoặc từng `forecast_id`. G07 lưu riêng, không chặn M11. |
 | Raw Traffic và `_READY` | M02 | M07, M05 | Tệp lô đã đóng, đã đối chiếu và đã đăng ký trong Hive. Dấu UTC trỏ đúng giờ Raw Madrid. |
 | Raw Sensors và snapshot | M03 | M05, M09 | Có snapshot bất biến theo nội dung, tập ID duy nhất và metadata đã xác minh tương ứng. |
 | Clean và thông tin `_CLEAN_READY` | M05 ghi Clean. M07 gọi Verify Clean và ghi dấu. | M07, M09, M06, M10 | Bảng Clean và chất lượng khớp nhau. Ghi phiên bản, danh sách phân vùng, snapshot, mốc chốt và số đo đối chiếu. |
@@ -368,6 +469,12 @@ Bản lưu `m08_20220101_v1` đã đối chiếu 10 đầu ra với 70.688 mẫu
 | 5. Kiểm thử toàn luồng | M02–M09 | Nạp một lô mới đến khi có HDFS Results, kiểm tra chạy lại và đo thời gian từng action. Lưu ID workflow, log YARN và manifest làm minh chứng. |
 | 6. Nghiệm thu M10 trên cụm | M00, M05, M10 | Chạy M10 độc lập với một marker Clean đã xác minh. Đọc được 53.268 dòng từ Hive và đối chiếu manifest, checksum, độ phủ và `_FORECAST_READY`. |
 | 7. Tích hợp nhánh dự báo | M07, M10 | Shell Action gọi M10 sau Verify Clean. Xác minh kết quả dự báo và thử chạy lại cùng `forecast_id` khi công bố bị gián đoạn. |
+| 8. Phát dữ liệu song song | M12, M13, M16 | G01 lưu dữ liệu gốc trong khi G02 đọc cùng nguồn. Theo dõi tiến độ bằng M17. |
+| 9. Thống kê và tổng hợp | M14, M11 | G03 cập nhật W1, G04 chốt W2. Kiểm tra cả nguồn phút và nguồn 15 phút. |
+| 10. Dự báo trực tiếp | M15, M10, M16, M11 | G05 dựng W3, G06 hiển thị và G07 lưu độc lập. |
+| 11. Đối chiếu và phục hồi | M08, M11, M17 | Đo độ trễ, đối chiếu cùng phạm vi và kiểm tra chạy lại sau sự cố. |
+
+Các bước 8–11 có thể triển khai độc lập với bước 7 vì M15 gọi trực tiếp bộ suy luận của M10.
 
 ### Các ca nghiệm thu đầu cuối
 
@@ -382,3 +489,18 @@ Bản lưu `m08_20220101_v1` đã đối chiếu 10 đầu ra với 70.688 mẫu
 | Chạy lại sau gián đoạn lúc công bố | Kết quả cùng định danh được xác minh trước khi dùng lại. Số dòng, manifest và checksum giữ nhất quán. |
 | Clean hợp lệ, M10 được gọi sau Verify Clean (nghiệm thu trên cụm) | Phân vùng Hive và `_FORECAST_READY` cùng tham chiếu một `forecast_id`. Mỗi cảm biến có đủ 12 mốc tương lai và hai chỉ số dự báo. |
 | Hive lỗi sau khi M10 ghi ORC (nghiệm thu trên cụm) | Lượt lỗi chưa có `_FORECAST_READY`. Lượt chạy lại dùng ORC của cùng `forecast_id`, đăng ký Hive và hoàn tất marker. |
+
+<a id="kafka-tests"></a>
+
+### Nghiệm thu Kafka và kiến trúc Lambda
+
+Đã kiểm thử riêng [hạ tầng M12](M12/smoke.py) với bảy nhóm tạm và [M13](tests/check_m13.py) với 66.750 sự kiện trên topic thử. M14 đã kiểm thử luồng phút và nguồn lịch sử. [G05–G07](tests/check_m15.py) đã thử 12 mốc Clean và một mốc mô phỏng bổ sung, tạo hai lượt khớp M10.
+
+| Ca thử | Tiêu chí đạt |
+|---|---|
+| Đã đạt · Tạm dừng G01 và G07 | G03 vẫn cập nhật. G06 vẫn công bố dự báo mới. Khi nối lại trong thời hạn lưu, hai nhóm lưu trữ đọc bù đủ dữ liệu. |
+| Đã đạt · Phát 15 phút đủ 4.439 cảm biến, sau đó gửi lại một phần | 66.585 khóa phút duy nhất. W1 không cộng trùng, W2 tạo đúng 4.439 khóa cảm biến cho một mốc. |
+| Phát lại cùng 13 mốc Clean 15 phút | W2 không tổng hợp lần hai. W3 tạo hai cửa sổ liên tiếp, chung 11 mốc. So sánh tensor, mặt nạ và dự báo với M10 trên cùng đầu vào và checkpoint. |
+| Thiếu một cảm biến hoặc một mốc, có bản đến muộn | Giữ đúng trục ID và lưới thời gian. Báo độ phủ, chờ hoặc bỏ lượt theo cấu hình. Không ghi đè im lặng bản đã chốt. |
+| Dừng G05 giữa cửa sổ, dừng G06 khi mới nhận một phần | Sau khởi động lại có đủ lịch sử, mỗi phiên chỉ xuất hiện một lần. M11 không hiển thị lượt thiếu dòng. |
+| Đối chiếu một giờ đã xác minh | So sánh thống kê M11 với M08 trên cùng tập quan sát và quy tắc. Tách chênh lệch do dữ liệu muộn, nội suy hoặc khôi phục M09. |

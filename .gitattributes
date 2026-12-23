@@ -1,4 +1,6 @@
 *.sh text eol=lf
+/M12/*.service text eol=lf
+/M12/*.properties text eol=lf
 *.pt binary
 
 # Manifests verify these artifacts byte for byte.

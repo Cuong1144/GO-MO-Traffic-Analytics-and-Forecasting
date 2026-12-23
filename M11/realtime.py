@@ -14,7 +14,9 @@ from threading import Event, Thread
 from urllib.parse import parse_qs, urlsplit
 
 from M11.inputs import FORECAST_MARKER, MAX_SENSOR_ID, MINUTE_MARKER, hdfs_list, read_forecast, read_minute
-from M11.store import apply_forecast, apply_minute, connect, forecast, initialize, observed
+from M11 import comparison
+from M17.state import now as store_time
+from M11.store import accepts, apply_forecast, apply_minute, configure, connect, forecast, initialize, observed, selected
 
 
 LOG = logging.getLogger("M11")
@@ -64,9 +66,13 @@ def watch(database, patterns, kind, stop, poll):
                     if stop.is_set():
                         return
                     marker = urlsplit(item).path
-                    if marker in known or matcher.search(marker) is None:
+                    match = matcher.search(marker)
+                    if marker in known or not match:
                         continue
                     try:
+                        if kind == "minute" and not accepts(db, match["stream"], "hdfs"):
+                            known.add(marker)
+                            continue
                         ingest(db, marker)
                         known.add(marker)
                         errors.pop(marker, None)
@@ -75,13 +81,50 @@ def watch(database, patterns, kind, stop, poll):
             stop.wait(poll)
 
 
-def status(database, stream=None, sensor=None, forecast_sensor=None, forecast_id=None):
+def watch_results(database, bindings, stop, poll, auto=False):
+    pending = list(bindings)
+    seen = set()
+    with closing(connect(database)) as db:
+        while not stop.is_set():
+            for stream, folder in pending.copy():
+                try:
+                    comparison.save(db, comparison.load(stream, folder))
+                    pending.remove((stream, folder))
+                except INPUT_ERRORS as exc:
+                    LOG.warning("M08 %s %s: %s", stream, folder, exc)
+            if auto:
+                try:
+                    comparison.discover(db,seen)
+                except INPUT_ERRORS as exc:
+                    LOG.warning("M08 discovery: %s",exc)
+            try:
+                comparison.refresh(db)
+            except sqlite3.Error as exc:
+                LOG.warning("M08: %s", exc)
+            stop.wait(poll)
+
+
+def status(database, stream=None, sensor=None, forecast_sensor=None, forecast_id=None, forecast_stream=None):
     with closing(connect(database)) as db:
         db.execute("BEGIN")
-        return {"observed": observed(db, stream, sensor), "forecast": forecast(db, forecast_sensor, forecast_id)}
+        pending = db.execute("""SELECT r.id,total,received,manifest,s.stream AS stream_id FROM m16_release r
+            LEFT JOIN forecast_stream s ON s.id=r.id LEFT JOIN stream_source c ON c.stream=s.stream
+            WHERE branch='G06' AND done=0 AND COALESCE(c.source,'auto')!='hdfs'
+            AND (? IS NULL OR s.stream=?) AND NOT EXISTS
+            (SELECT 1 FROM forecast_release f WHERE f.id=r.id) ORDER BY r.rowid DESC LIMIT 20""",
+            (forecast_stream, forecast_stream))
+        data = observed(db, stream, sensor)
+        if data.get("stream"):
+            data["selected_source"] = selected(db, data["stream"])
+        return {"observed": data, "forecast": forecast(db, forecast_sensor, forecast_id, forecast_stream),
+                "w3": [json.loads(row[0]) for row in db.execute(
+                    "SELECT summary FROM w3_progress WHERE ? IS NULL OR stream=? ORDER BY stream",
+                    (forecast_stream, forecast_stream))],
+                "comparisons": comparison.comparisons(db, data.get("stream")),
+                "forecast_pending": [dict(row) for row in pending]}
 
 
-def handler(database, demo=None):
+def handler(database, demo=None, raw_preview=None, monitor=None):
     class Dashboard(BaseHTTPRequestHandler):
         def send_content(self, content, content_type, code=200):
             self.send_response(code)
@@ -117,7 +160,7 @@ def handler(database, demo=None):
                 if release and not re.fullmatch(r"[0-9a-f]{64}", release):
                     raise ValueError("Mã lượt dự báo phải là SHA-256")
                 value = status(database, query.get("stream", [None])[0], read_id("sensor"),
-                               read_id("forecast_sensor"), release)
+                               read_id("forecast_sensor"), release, query.get("forecast_stream", [None])[0])
             except ValueError as exc:
                 self.response_json({"error": str(exc)}, 400)
                 return
@@ -127,6 +170,27 @@ def handler(database, demo=None):
                 return
             if demo is not None:
                 value["demo"] = demo
+            if monitor:
+                try:
+                    sample = json.loads(monitor.read_bytes())
+                    sample["stale"] = (store_time() - sample["at_ms"] > max(30000, 3*sample["interval_ms"]))
+                    value["monitor"] = sample
+                except FileNotFoundError:
+                    pass
+                except (ValueError, OSError, TypeError, KeyError) as exc:
+                    LOG.warning("M17: %s", exc)
+            if raw_preview:
+                try:
+                    preview = json.loads(raw_preview.read_bytes())
+                    event = preview["event"]
+                    if event["schema_version"] != 1 or event["interval_min"] not in (1, 15):
+                        raise ValueError("Invalid M13 preview")
+                    value["raw_preview"] = preview
+                except FileNotFoundError:
+                    value["raw_preview"] = None
+                except (OSError, ValueError, KeyError, TypeError) as exc:
+                    LOG.warning("M13 preview: %s", exc)
+                    value["raw_preview"] = None
             self.response_json(value)
 
         def log_message(self, *_):
@@ -138,11 +202,16 @@ def handler(database, demo=None):
 def serve(args):
     args.db.parent.mkdir(parents=True, exist_ok=True)
     initialize(args.db)
+    with closing(connect(args.db)) as db:
+        configure(db, args.source)
     stop = Event()
     demo = None if args.demo_batches is None else {
         "batches": args.demo_batches, "interval_seconds": args.demo_interval_seconds,
     }
-    with ThreadingHTTPServer(("127.0.0.1", args.port), handler(args.db, demo)) as server:
+    with ThreadingHTTPServer(("127.0.0.1", args.port), handler(args.db, demo, args.raw_preview, args.monitor)) as server:
+        if args.m08 or args.auto_m08 or not args.read_only:
+            Thread(target=watch_results, args=(args.db, args.m08, stop, args.poll, args.auto_m08 or not args.read_only),
+                   daemon=True).start()
         if not args.read_only:
             workers = [
                 ("minute", [f"{args.minute_root.rstrip('/')}/{args.minute_stream}/minute-ready/*.json"]),
@@ -159,10 +228,24 @@ def serve(args):
             stop.set()
 
 
+def binding(value):
+    stream, _, target = value.partition("=")
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,95}", stream) or not target:
+        raise argparse.ArgumentTypeError("Expected STREAM=VALUE")
+    return stream, target
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--db", required=True, type=Path, help="SQLite state file on the local machine")
+    parser.add_argument("--monitor", type=Path, default=Path("/var/lib/gomo/m17/status.json"))
+    parser.add_argument("--auto-m08", action="store_true", help="Discover verified G01 hours via M08 on WebHDFS")
+    parser.add_argument("--source", action="append", default=[], type=binding, metavar="STREAM=hdfs|kafka|auto",
+                        help="Persist the input route for this stream in the shared SQLite database")
+    parser.add_argument("--m08", action="append", default=[], type=binding, metavar="STREAM=ARCHIVE",
+                        help="Verified M08 v3 directory, local or hdfs:/path. May be repeated.")
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--raw-preview", type=Path, help="M13 acknowledged event preview, separate from W1")
     parser.add_argument("--poll", type=float, default=2, help="Seconds between HDFS scans")
     parser.add_argument("--minute-root", default="/gomo/simulation", help="HDFS parent of minute streams")
     parser.add_argument("--minute-stream", default="*", help="Restrict the dashboard to one HDFS minute stream")
@@ -171,6 +254,8 @@ def main():
     parser.add_argument("--forecast-root", action="append", help="HDFS Forecast root. May be repeated.")
     parser.add_argument("--read-only", action="store_true", help="Serve saved statistics without polling HDFS.")
     args = parser.parse_args()
+    if len(dict(args.source)) != len(args.source) or any(v not in ("hdfs", "kafka", "auto") for _, v in args.source):
+        parser.error("Use one --source STREAM=hdfs|kafka|auto per stream")
     if args.poll <= 0:
         parser.error("--poll must be positive")
     if args.minute_stream != "*" and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,95}", args.minute_stream):
