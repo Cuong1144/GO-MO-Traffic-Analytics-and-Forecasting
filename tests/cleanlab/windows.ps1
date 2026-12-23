@@ -1,6 +1,6 @@
 $ErrorActionPreference='Stop'
-$pattern='(?i)gomo|go-mo|BTLBigdata|\b(8767|18767|28880|10000|9092|19000|13306|11000|9870)\b'
-$ports=8767,18767,28880,10000,9092,19000,13306,11000,9870
+$pattern='(?i)gomo|go-mo|BTLBigdata|\b(8767|18767|28880|10000|10002|19083|19870|9092|19000|13306|11000|9870)\b'
+$ports=8767,18767,28880,10000,10002,19083,19870,9092,19000,13306,11000,9870
 $dsns=@(Get-OdbcDsn)
 $tasks=@(Get-ScheduledTask)
 $svcs=@(Get-CimInstance Win32_Service)

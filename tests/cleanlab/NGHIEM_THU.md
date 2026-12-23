@@ -36,3 +36,16 @@ test "$WSL_DISTRO_NAME" = GO-MO-R1-LAB || exit 1
 sed 's/paired.py/fintraffic.py/' /root/pair.sh >/root/fi.sh
 systemd-run --setenv=WSL_DISTRO_NAME="$WSL_DISTRO_NAME" --wait --pipe --collect -p NetworkNamespacePath=/run/netns/r1isolated -p PrivateTmp=yes -p Nice=10 -p RuntimeMaxSec=280 bash /root/fi.sh
 ```
+
+## Đối chiếu trục Madrid, 23/12/2026
+
+Trích cửa sổ giờ Madrid và đối chiếu với các XML đã lưu từ samples.py bằng PowerShell 7.
+
+```powershell
+rg --threads 1 --no-filename ',2022-05-10 (08|09|10):' data/traffic_data_2022.csv > tests/runtime/lab/may3.csv
+python -B tests/cleanlab/madrid_axis.py
+```
+
+Đã đối chiếu SHA của best_model.pt với axis.json. Có 53.268 dòng cho 4.439 ID, 47.762 dòng N/0, 3.895 ID đủ 12 dòng N/0. Trong 3 mốc XML có 171 ID vắng ở cả ba. Hai thời kỳ khác nhau, không suy diễn cảm biến đã ngừng hoạt động. Các tệp madrid-axis.csv và idelem.txt chỉ nằm trong tests/runtime/lab. Chưa gửi [bản nháp](solicitud_minuto.md) qua [kênh yêu cầu dữ liệu Madrid](https://datos.madrid.es/pages/solicita-datos).
+
+Lượt 23h05 trên P0 ghi nhận 671 dòng Hive Metastore đều loopback, 30 nhóm Kafka không có thành viên, 45 vị trí giữ nguyên và lag bằng 0. Mở rộng kiểm kê Windows thêm 10002, 19083, 19870, không thấy kết nối phù hợp. Ba cấu hình tường lửa Windows đều tắt ghi kết nối cho phép. M11 và gateway P8 bỏ qua log_message. Không thay cấu hình. Cần nhật ký phía ứng dụng hoặc proxy có thời gian, ứng dụng, điểm truy cập và kết quả truy vấn đã ẩn danh, kèm xác nhận lịch đọc từ chủ ứng dụng. Chưa có nguồn đủ điều kiện chạy lại toàn tuyến.
