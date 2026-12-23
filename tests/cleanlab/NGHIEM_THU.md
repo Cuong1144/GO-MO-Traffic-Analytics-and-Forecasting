@@ -19,3 +19,20 @@ Khi bật lại API, tên unit đọc cũ gây lỗi 503. Sau khi áp dụng rea
 2. Trong 20 lần quan sát P0 chỉ thấy kết nối nội bộ MySQL và HDFS, chỉ số Hive bằng 0. Không thấy cấu hình liên quan trong 222 tác vụ, 326 dịch vụ và 3 DSN Windows. GO-MO đang tắt, thiếu nhật ký truy cập từ máy ngoài và xác nhận của chủ ứng dụng. Cần đối chiếu các ứng dụng, lịch đọc, quyền, schema và kết quả truy vấn trong một chu kỳ sử dụng thực trước chuyển tuyến.
 
 Sau khi dừng riêng LAB, P0 giữ nguyên PID worker, feed và API, số lần tự khởi động lại bằng 0, hàng đợi và dự báo không đổi. 45/45 vị trí Kafka giữ nguyên offset và lag bằng 0 giữa hai lần kiểm tra cách nhau khoảng 426 giây.
+
+## Bổ sung thử tải từng phút từ Fintraffic
+
+Nguồn [Fintraffic / Digitraffic, trạm 101](https://www.digitraffic.fi/tieliikenne/lam/) ngày 01/02/2017. Lấy [CSV gốc](https://tie.digitraffic.fi/api/tms/v1/history/raw/lamraw_101_17_32.csv) vào tests/runtime/lab. fintraffic.py kiểm SHA trước khi gom theo phút từ 08h đến trước 11h EET, hai chiều, chỉ nhận faulty=0. Có 6.739, 4.577 và 3.269 lượt xe theo giờ. Quy đổi số xe/phút sang xe/giờ bằng cách nhân 60. Tốc độ lấy trung bình làm tròn, độ chiếm dụng để thiếu.
+
+- Hai lượt đạt. Lượt cuối fi3.log chạy 27,559 giây. M13 tạo 180 sự kiện, Kafka riêng và M14 kiểm tra thứ tự, ID và 12 cửa sổ 15 phút. M16 ghi ORC từng phút vào HDFS. Hive/Tez khớp 3 giờ, mỗi giờ 60 sự kiện riêng biệt. M17 quan sát 3 phân vùng G02 khi tiến trình Batch còn chạy, lag 180 trước và sau khoảng chờ 8 giây, về 0 sau commit. Đây là phép kiểm tra thu gọn, commit do chương trình thử điều khiển. Không dùng để đo thông lượng thực địa.
+- Một lần khởi động lại quá sớm bị chặn do cổng Kafka ở TIME_WAIT. Chờ giải phóng cổng trước khi chạy lại. Cảnh báo ngắt kết nối xuất hiện lúc đóng broker tạm sau khi đã đối chiếu.
+- Không gắn trạm Phần Lan vào đồ thị Madrid. Chưa nghiệm thu W1, dự báo, API, toàn tuyến và M07 tự kích hoạt trên nguồn này. Vẫn cần quan sát thực 60 giây đúng mạng cảm biến Madrid.
+- P0 ghi nhận 665 dòng kiểm toán Hive Metastore từ 14h46 đến 22h58 đều là loopback. Kafka có 30 nhóm, không có thành viên tại thời điểm lấy mẫu. Các cổng 10000, 10002, 19083 lắng nghe wildcard trong WSL. Chưa có nhật ký đầu vào HiveServer2 và proxy để nhận diện người đọc phía sau dịch vụ trung gian. Giữ HOLD.
+
+Để chạy lại, dùng send.py đưa fintraffic.py và hive_batch.py vào /root của LAB đã dựng, chép CSV gốc vào /root/lamraw_101_17_32.csv. Trong LAB dưới root chạy các lệnh sau sau khi HiveServer2 sẵn sàng.
+
+```bash
+test "$WSL_DISTRO_NAME" = GO-MO-R1-LAB || exit 1
+sed 's/paired.py/fintraffic.py/' /root/pair.sh >/root/fi.sh
+systemd-run --setenv=WSL_DISTRO_NAME="$WSL_DISTRO_NAME" --wait --pipe --collect -p NetworkNamespacePath=/run/netns/r1isolated -p PrivateTmp=yes -p Nice=10 -p RuntimeMaxSec=280 bash /root/fi.sh
+```
