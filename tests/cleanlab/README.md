@@ -8,3 +8,15 @@ Chạy từ gốc dự án trên máy thử Windows với WSL2. Chỉ dùng GO-M
 - replay.py và paired.py là phép thử lịch sử dùng hai bộ tên nhóm trên broker tạm, chung thư viện. Chạy bằng run.sh và pair.sh trong unit có PrivateNetwork=yes, /tmp tạm và tên distro LAB. Không trỏ vào broker vận hành.
 - samples.py lấy mẫu XML công khai và đối chiếu trục cảm biến cục bộ. Đọc mỗi phút không bảo đảm nguồn đo mỗi phút. Các script readers.py, observe.py và connections.py chỉ lấy bằng chứng trên P0. windows.ps1 kiểm kê cấu hình máy Windows.
 - Giữ dữ liệu thử bên ngoài Git trong tests/runtime/lab. Không công bố thông tin truy cập hoặc tệp trạng thái. Mọi kết quả thử đều giữ quyết định HOLD cho tới khi có nghiệm thu vận hành.
+
+## Kiểm tra lại
+
+Xem [biên bản](NGHIEM_THU.md). Từ gốc dự án chạy các lệnh sau. Lệnh cuối cần biên nhận collect.py, log thử lịch sử và mẫu XML cục bộ của lượt tương ứng.
+
+```powershell
+python -B -m unittest discover -s tests/cleanlab
+python -B -m unittest discover -s tests/p8_disk_audit -p test_r1.py
+python -B tests/cleanlab/audit.py e2e3955 hive2.log
+```
+
+Để kiểm tra Hive, đặt paired.py và hive_batch.py trong /root của LAB. Chạy pair.sh với LAB_HIVE=1 trong mạng r1isolated để truy cập HDFS và Hive nội bộ. Sau khi cài P8 trên LAB, chạy python3 -B reader_slots.py rồi bash restart_check.sh bằng root trong LAB. Hai lệnh này có thể khởi động lại API thử.

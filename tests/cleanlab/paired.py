@@ -1,4 +1,7 @@
-import faulthandler;faulthandler.enable()
+import faulthandler
+faulthandler.enable()
+if not __debug__:
+ raise RuntimeError("Validation requires Python assertions")
 import os,sys,sqlite3,time,subprocess,json,socket,hashlib,threading,tempfile
 from pathlib import Path
 assert os.environ['WSL_DISTRO_NAME']=='GO-MO-R1-LAB' and [x[1] for x in socket.if_nameindex()]==['lo']
@@ -20,7 +23,9 @@ begin=clock()
 def log(stage,**kw):
  print(json.dumps(dict(stage=stage,s=round(clock()-begin,3),**kw)),flush=True)
 def guard():
- assert int(Path('/proc/meminfo').read_text().split('MemAvailable:')[1].split()[0])>1800000
+ available=int(Path('/proc/meminfo').read_text().split('MemAvailable:')[1].split()[0])
+ if available<=1800000:
+  raise RuntimeError('Insufficient memory: %s KiB available' % available)
 src=Path('/root/traffic.csv').read_bytes()
 csv=Path('/tmp/history.csv')
 csv.write_bytes((','.join(HEADER)+'\n').encode()+src)
@@ -73,7 +78,7 @@ with tempfile.TemporaryDirectory(dir='/tmp') as tmp,broker(Path(tmp),guard) as (
   finally:c.close()
   log(group,counts=pos)
  def sample(phase):
-  log('sampling',phase=phase)
+  log('sampling',phase=phase,available_kib=int(Path('/proc/meminfo').read_text().split('MemAvailable:')[1].split()[0]))
   data=monitor.partitions(admin)
   assert len(data)==45
   log(phase,positions=[[x['branch'],x['partition'],x['committed'],x['end'],x['lag']] for x in data],alerts=[x['alerts'] for x in data if x['alerts']])
@@ -111,6 +116,7 @@ with tempfile.TemporaryDirectory(dir='/tmp') as tmp,broker(Path(tmp),guard) as (
    quarters.append((m.key(),encode(q)))
   pull(v+'G04',n,close)
   send(v+QUARTER,quarters)
+  if v=='v2.': del raw,ref
   db=sqlite3.connect(':memory:')
   from M17 import state
   db.executescript(store.SCHEMA+state.SCHEMA)
@@ -120,18 +126,25 @@ with tempfile.TemporaryDirectory(dir='/tmp') as tmp,broker(Path(tmp),guard) as (
    qrows=[]
    pull(v+'G08',n,lambda m:qrows.append(m.value()))
    assert Counter(qrows)==Counter(q for _,q in quarters)
-   table=pa.table({'body':[x.decode() for x in qrows]})
-   orc.write_table(table,'/tmp/batch.orc')
-   assert orc.ORCFile('/tmp/batch.orc').read().equals(table)
-   env=dict(os.environ,HOME='/tmp',PIG_HEAPSIZE='384',HADOOP_LOG_DIR='/tmp',JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -Xmx512m')
-   script=str(Path('M05/check_pig.pig').resolve())
-   f=open('/tmp/pig.log','w')
-   pig=subprocess.Popen(['/opt/gomo/pig/bin/pig','-x','local','-param','input=file:///tmp/batch.orc',script],env=env,cwd='/tmp',stdout=f,stderr=f)
+   use_hive = os.environ.get('LAB_HIVE') == '1'
+   if use_hive:
+    import hive_batch
+    job=hive_batch.start(cleanrows,qrows)
+    del cleanrows,qrows,quarters
+    batch=job[0]
+   else:
+    table=pa.table({'body':[x.decode() for x in qrows]})
+    orc.write_table(table,'/tmp/batch.orc')
+    assert orc.ORCFile('/tmp/batch.orc').read().equals(table)
+    env=dict(os.environ,HOME='/tmp',PIG_HEAPSIZE='384',HADOOP_LOG_DIR='/tmp',JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -Xmx512m')
+    script=str(Path('M05/check_pig.pig').resolve())
+    f=open('/tmp/pig.log','w')
+    batch=subprocess.Popen(['/opt/gomo/pig/bin/pig','-x','local','-param','input=file:///tmp/batch.orc',script],env=env,cwd='/tmp',stdout=f,stderr=f)
    log('batch-start')
    snap=sample('during-batch')
-   assert pig.poll() is None
+   assert batch.poll() is None
   with db:pull(v+'G05',n,stage)
-  if v=='v2.' and pig.poll() is None:sample('batch-after-g05')
+  if v=='v2.' and batch.poll() is None:sample('batch-after-g05')
   runs=list(net.advance('history_r1lab',0,through=1641168000))
   log('inference',last=runs[-1])
   assert len(runs)==12 and runs[-1]['state']=='queued'
@@ -158,9 +171,20 @@ with tempfile.TemporaryDirectory(dir='/tmp') as tmp,broker(Path(tmp),guard) as (
    results.append(grid)
   db.close()
   if v=='v2.':
-   rc=pig.wait(timeout=75);f.close()
-   piglog=Path('/tmp/pig.log').read_text(errors='replace')
-   assert rc==0 and '(53016)' in piglog,piglog[-1800:]
+   if use_hive:
+    deadline=clock()+210
+    while batch.poll() is None:
+     guard()
+     if clock()>deadline:
+      batch.terminate()
+      raise TimeoutError('Hive')
+     sample('hive-in-progress')
+     time.sleep(3)
+    log('hive-match',**hive_batch.verify(job))
+   else:
+    rc=batch.wait(timeout=75);f.close()
+    piglog=Path('/tmp/pig.log').read_text(errors='replace')
+    assert rc==0 and '(53016)' in piglog,piglog[-1800:]
    log('batch-verified',rows=53016)
   log('grid',version=v,sha=hashlib.sha256(Path('/tmp/'+v+'forecast.orc').read_bytes()).hexdigest())
   sample(v+'done')
