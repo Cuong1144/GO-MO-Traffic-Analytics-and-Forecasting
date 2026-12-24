@@ -1,5 +1,7 @@
 # M09 · Khôi phục số đo bằng Graph WaveNet
 
+> M09 là quy trình khôi phục riêng. Lượt e2e4355 dùng đủ 180 phút mô phỏng và không đánh giá chất lượng M09. [Xem phân rã V2](../PHAN_RA_KIEN_TRUC_GO_MO.md).
+
 M09 nhận các manifest `_CLEAN_READY` đã xác minh, ghim snapshot cảm biến và phiên bản hồ sơ khả năng đo, tạo lưới bằng Hive trên Tez, suy luận bằng Graph WaveNet trên CPU rồi công bố ORC Snappy. Gói mô hình hiện dùng 24 cảm biến và hai chỉ số `traffic_intensity` và `sensor_occupancy`. [Mã mô hình](../M05/graph_wavenet.py) · [Quy tắc nguồn](../M01/quality_rules.md).
 
 ## Huấn luyện và đánh giá

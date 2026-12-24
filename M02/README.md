@@ -1,5 +1,7 @@
 # M02 · Nhập Traffic qua Flume
 
+> G01 V2 lưu Raw để kiểm toán. G08 nhận W2 cho Batch. Quy trình Flume dưới đây thuộc V1. [Xem phân rã V2](../PHAN_RA_KIEN_TRUC_GO_MO.md).
+
 Python đọc CSV theo luồng và ghi từng giờ địa phương Madrid thành một tệp tạm. Các giờ được phát theo thứ tự thời gian. Mỗi tệp được đóng hoàn chỉnh rồi chuyển bằng rename vào SpoolDir. Tham số `--delay` đặt khoảng nghỉ tính bằng giây giữa hai lần phát tệp.
 
 Flume 1.11.0 nhận tệp từ SpoolDir, lưu sự kiện qua File Channel rồi ghi vào đường dẫn HDFS ẩn theo tên lô. Python chờ tệp HDFS đóng, đối chiếu từng byte với tệp đã phát rồi công bố dưới `/gomo/raw/traffic/year=YYYY/month=MM/day=DD/hour=HH/traffic-flume.csv`. Bảng `gomo_raw.traffic` được cập nhật phân vùng và đối chiếu số dòng thực tế qua Hive. [Cấu hình agent](flume.properties) · [Tài liệu Flume](https://flume.apache.org/FlumeUserGuide).

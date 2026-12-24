@@ -1,5 +1,7 @@
 # M14 · Làm sạch và tổng hợp theo thời điểm đo
 
+> V2 dùng G02–G04 với Kafka riêng theo lượt. Cả G05 và G08 đọc W2. Các lệnh chạy worker riêng bên dưới thuộc V1. [Xem phân rã V2](../PHAN_RA_KIEN_TRUC_GO_MO.md).
+
 Ba worker dùng Kafka M12, mỗi nhóm một consumer giữ cả ba partition trên WSL2. Nên đặt SQLite trên đĩa Linux. Mỗi lần khởi động lại dùng đúng tệp SQLite của nhóm trước đó. G03 và M11 phải trỏ cùng tệp. Dùng thư mục gốc dự án trong PowerShell.
 
 ## Phát lại đủ mạng cảm biến
@@ -61,4 +63,4 @@ wsl -d GO-MO -u gomo -- env PYTHONPATH=.:tests /opt/gomo/kafka-python/bin/python
 wsl -d GO-MO -u gomo -- env PYTHONPATH=. /opt/gomo/kafka-python/bin/python -B tests/check_m14.py
 ```
 
-[Kiểm thử Kafka](../tests/check_m14.py) dùng topic và nhóm tạm. Ngày 12/12/2026 đã kiểm tra 66.585 số đo phút, 200 bản gửi lại, một xung đột và một mẫu lịch sử 15 phút. Clean có 66.586 bản. W1 chỉ nhận 66.585 bản phút. W2 có 4.439 ID mô phỏng và một bản lịch sử. [Kết quả trên GO-MO](../tests/runtime/m14/m14-d005c977755f/acceptance.json) · [Kiểm thử hồi quy](../tests/runtime/m14/unit.log).
+[Kiểm thử Kafka](../tests/check_m14.py) dùng topic và nhóm tạm. Ngày 12/12/2026 đã kiểm tra 66.585 số đo phút, 200 bản gửi lại, một xung đột và một mẫu lịch sử 15 phút. Clean có 66.586 bản. W1 chỉ nhận 66.585 bản phút. W2 có 4.439 ID mô phỏng và một bản lịch sử. Kết quả trên GO-MO (`tests/runtime/m14/m14-d005c977755f/acceptance.json`) · Kiểm thử hồi quy (`tests/runtime/m14/unit.log`).

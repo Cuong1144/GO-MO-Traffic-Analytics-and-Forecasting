@@ -1,5 +1,7 @@
 # M13 · Phát số đo vào Kafka
 
+> V2 dùng topic Raw riêng theo lượt. Các lệnh phát trực tiếp vào topic cố định bên dưới thuộc V1. [Xem phân rã V2](../PHAN_RA_KIEN_TRUC_GO_MO.md).
+
 M13 dùng [producer M12](../M12/clients.py) để gửi JSON UTF-8 vào `gomo.traffic.raw`. Chạy từ gốc dự án trong PowerShell sau khi dựng M12. Các lệnh dưới đây gửi dữ liệu vào topic thật. Dùng tên luồng khác cho từng bộ dữ liệu độc lập.
 
 ## Mô phỏng theo phút
@@ -63,4 +65,4 @@ wsl -d GO-MO -u gomo -- env PYTHONPATH=.:tests /opt/gomo/kafka-python/bin/python
 wsl -d GO-MO -u gomo -- env PYTHONPATH=. /opt/gomo/kafka-python/bin/python -B tests/check_m13.py
 ```
 
-[Kiểm thử tích hợp](../tests/check_m13.py) tạo và dọn một topic riêng. Ngày 12/12/2026 đã đọc lại 66.750 sự kiện gồm 66.585 số đo mô phỏng, 164 số đo lịch sử trong một giờ chọn từ 120.000 dòng đầu CSV 2022 và một mẫu cảm biến JSON. Đã kiểm tra khóa, ba partition, thứ tự thời gian theo luồng trong từng partition và offset cuối topic Raw thật không đổi. [Kết quả trên máy GO-MO](../tests/runtime/m13/acceptance.json) · [Mẫu lịch sử trên M11](../tests/runtime/m13/history.json)
+[Kiểm thử tích hợp](../tests/check_m13.py) tạo và dọn một topic riêng. Ngày 12/12/2026 đã đọc lại 66.750 sự kiện gồm 66.585 số đo mô phỏng, 164 số đo lịch sử trong một giờ chọn từ 120.000 dòng đầu CSV 2022 và một mẫu cảm biến JSON. Đã kiểm tra khóa, ba partition, thứ tự thời gian theo luồng trong từng partition và offset cuối topic Raw thật không đổi. Kết quả trên máy GO-MO (`tests/runtime/m13/acceptance.json`) · Mẫu lịch sử trên M11 (`tests/runtime/m13/history.json`)

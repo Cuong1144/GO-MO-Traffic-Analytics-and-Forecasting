@@ -1,5 +1,7 @@
 # P8 · Dịch vụ thường trực trên GO-MO-P0
 
+> Tài liệu diễn tập trên P0 trước đây. Máy GO-MO-P0 đã được gỡ. Xem [kiến trúc hiện hành](../../../PHAN_RA_KIEN_TRUC_GO_MO.md) và [lệnh khởi động V2](../../../V2_CA_NHAN.md). Các lệnh P0 dưới đây chỉ dùng để tra cứu lịch sử.
+
 Gói Linux đặt tại `/opt/gomo-p8`. Mã, checkpoint, tệp Sensors, thư viện dự án và các biên nhận đầu vào được sao chép riêng. Các worker dùng Kafka tạm theo đợt, HDFS và Hive của bản sao, môi trường Python và Java đã cài trên GO-MO-P0. Cần bảo toàn các phụ thuộc này và vùng dữ liệu trên bản sao. Không thay đổi nhóm đọc, cổng hoặc dịch vụ V1.
 
 ## Vận hành

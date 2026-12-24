@@ -1,5 +1,9 @@
 # LAB Lambda 2.0
 
+> V2 đã cài trên ổ D và hoạt động độc lập sau khi gỡ P0. Dùng [hướng dẫn vận hành](../../V2_CA_NHAN.md) và [sơ đồ hiện hành](../../pipeline-go-mo-lambda-2.html). Phần dưới mô tả cách dựng LAB ban đầu từ P0, chỉ dùng để tra cứu lịch sử.
+
+## Thiết lập ban đầu
+
 Chạy từ gốc dự án trên máy thử Windows với WSL2. Chỉ dùng GO-MO-R1-LAB làm đích ghi. GO-MO-P0 cung cấp phần mềm và danh mục P2 đã ghim SHA. GO-MO giữ nguyên. LAB dùng chung nhân và ngân sách bộ nhớ WSL2.
 
 - create.py nhập Ubuntu Jammy vào LocalAppData, chặn tự gắn ổ đĩa Windows. Cần kiểm SHA-256 rootfs theo M00/runtime/SHA256SUMS trước khi nhập.

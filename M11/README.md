@@ -1,5 +1,7 @@
 # M11 · Thống kê giao thông trực tiếp
 
+> V2 phục vụ dashboard và trang chi tiết qua cổng 28888. Xem [phân rã V2](../PHAN_RA_KIEN_TRUC_GO_MO.md). Các lệnh chạy trên GO-MO bên dưới thuộc bản nền V1.
+
 [G03 của M14](../M14/README.md) ghi lô phút vào cùng SQLite với M11. Dashboard hiển thị W1 dài 5, 15, 30 và 60 phút, số mẫu và trung bình từng chỉ số. Phần dự báo mặc định chỉ hiện mốc còn ở tương lai. Chọn **Xem cả mốc đã qua** để xem các lượt lịch sử.
 
 Để nhận dự báo từ [G06 của M16](../M16/README.md), dùng cùng đường dẫn SQLite cho cả hai tiến trình. API `/api/status` trả `forecast_pending` bên cạnh lượt hoàn chỉnh hiện tại. Khi G07 công bố cùng `forecast_id` qua HDFS, M11 giữ một bản duy nhất.
@@ -98,7 +100,7 @@ Theo dõi mẫu Kafka đã xác nhận, tiến độ W3, dự báo toàn mạng 
 
 Demo đợi G01/G02 xác nhận offset cuối, so khớp G05, G06/M11 và G07, rồi đọc lại `manifest.json` và `_FORECAST_READY` trên HDFS. Kết quả nằm trong `tests/runtime/demo_<mã>/`. Khi hoàn thành hoặc nhấn Ctrl+C, demo dừng các dịch vụ nó đã mở. Nếu M11 đã chạy trước đó, URL tiếp tục dùng được. Khi chạy từ cụm đang tắt, xem kết quả sau khi dừng trong `result.json`. Chạy lại tạo luồng độc lập.
 
-Ngày 15/12/2026, luồng `history_demo_9d6f1a98dc27` đạt 4.439/4.439 ID, W3 đủ 12 mốc, 53.268 dòng dự báo và lag cuối bằng 0. G06 và G07 cùng mã `90132a3d83ccae4036c52f120e2d551a57d5ec3e8448b081878a04e784fcb1b0`. Cả 19 dịch vụ có sẵn giữ nguyên PID. Xem [ACK M13](../tests/runtime/demo_9d6f1a98dc27/m13.json), [M11 khi W3 đạt 5/12](../tests/runtime/p1_20261215/warming.txt), [M11 khi G07 đã lưu](../tests/runtime/p1_20261215/published.txt), [dự báo và bằng chứng G07](../tests/runtime/demo_9d6f1a98dc27/result.json), [M17](../tests/runtime/demo_9d6f1a98dc27/m17.json) và [dịch vụ](../tests/runtime/demo_9d6f1a98dc27/services.json).
+Ngày 15/12/2026, luồng `history_demo_9d6f1a98dc27` đạt 4.439/4.439 ID, W3 đủ 12 mốc, 53.268 dòng dự báo và lag cuối bằng 0. G06 và G07 cùng mã `90132a3d83ccae4036c52f120e2d551a57d5ec3e8448b081878a04e784fcb1b0`. Cả 19 dịch vụ có sẵn giữ nguyên PID. Xem ACK M13 (`tests/runtime/demo_9d6f1a98dc27/m13.json`), [M11 khi W3 đạt 5/12](../tests/runtime/p1_20261215/warming.txt), [M11 khi G07 đã lưu](../tests/runtime/p1_20261215/published.txt), dự báo và bằng chứng G07 (`tests/runtime/demo_9d6f1a98dc27/result.json`), M17 (`tests/runtime/demo_9d6f1a98dc27/m17.json`) và dịch vụ (`tests/runtime/demo_9d6f1a98dc27/services.json`).
 
 ## Demo trực tiếp
 
@@ -128,5 +130,4 @@ python -B -m unittest -v M11.test_realtime M10.test_m10
 
 Bộ thử bao phủ số 0 hợp lệ, cảm biến vắng, bản ghi lỗi và trùng, lô đến lệch thứ tự, gửi lại, giao dịch bị gián đoạn và hai lượt dự báo có chân trời giao nhau. `tests/check_m11_live.py` đối chiếu dashboard và SQLite với luồng mô phỏng 300 cảm biến và ORC thực trên HDFS.
 
-Ca GO-MO ngày 09/12/2026 công bố đủ 10 phiên bản từ 10 lô của 300 cảm biến mô phỏng. Mỗi bản thống kê xuất hiện sau 6,9–12,2 giây tính từ khi tệp CSV được ghi xong vào HDFS. Một lượt chạy checkpoint M10 trên Clean đã xác minh tạo 53.268 dòng cho 4.439 cảm biến. M11 đối chiếu đủ 12 mốc và công bố sau 16,8 giây tính từ dấu `_FORECAST_READY`. API đọc được cả hai cấp sau khi khởi động lại dashboard. [Biên bản đối chiếu](../tests/runtime/m11_live_20261209/acceptance.json)
-
+Ca GO-MO ngày 09/12/2026 công bố đủ 10 phiên bản từ 10 lô của 300 cảm biến mô phỏng. Mỗi bản thống kê xuất hiện sau 6,9–12,2 giây tính từ khi tệp CSV được ghi xong vào HDFS. Một lượt chạy checkpoint M10 trên Clean đã xác minh tạo 53.268 dòng cho 4.439 cảm biến. M11 đối chiếu đủ 12 mốc và công bố sau 16,8 giây tính từ dấu `_FORECAST_READY`. API đọc được cả hai cấp sau khi khởi động lại dashboard. Biên bản đối chiếu (`tests/runtime/m11_live_20261209/acceptance.json`)

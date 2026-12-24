@@ -1,5 +1,7 @@
 # M05 · Làm sạch và kết hợp dữ liệu GO-MO
 
+> Batch V2 ghép các khoảng W2 với danh mục M03 rồi ghi Clean dạng ORC. Phân biệt với topic clean theo phút. [Xem phân rã V2](../PHAN_RA_KIEN_TRUC_GO_MO.md).
+
 Hive chạy trên Tez, đọc các phân vùng đã đăng ký trong `gomo_raw.traffic` và một snapshot chỉ định của `gomo_raw.sensors`. Kết quả dùng chung cho Hive và Pig được lưu theo năm, tháng, ngày và giờ.
 
 | Bảng Hive | Đường dẫn HDFS | Nội dung |

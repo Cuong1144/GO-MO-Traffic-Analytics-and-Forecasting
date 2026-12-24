@@ -1,0 +1,48 @@
+<!doctype html><html lang=vi><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>GO-MO · V2 trực tiếp</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1280px;padding:26px;background:#0b1924;color:#eef6fd;font:15px/1.5 system-ui}header,.line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}h1,h2,p{margin:0}h1{font-size:28px;letter-spacing:-1px}h2{font-size:17px}small,p,th{color:#9eb8c9;font-size:13px}strong{color:#53e1c0}a{color:#83cafa}section,article{background:#112735;border:1px solid #244151;border-radius:14px;padding:17px}main,.grid{display:grid;gap:12px;margin:16px 0;grid-template-columns:repeat(4,1fr)}.grid{grid-template-columns:1.25fr 1fr}b{font-size:27px;display:block;font-variant-numeric:tabular-nums}table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums;margin:10px 0}td,th{padding:7px 3px;border-bottom:1px solid #274150}td:first-child,th:first-child{text-align:left}svg{width:100%;height:100px;margin:10px 0;background:repeating-linear-gradient(#1c3949 0 1px,transparent 1px 33px)}#warn{color:#ffc46c}progress{width:100%;accent-color:#53e1c0}#phase{color:#ffd492}#batch{font-size:22px}.tag{letter-spacing:2px;font-size:11px} @media(max-width:810px){main{grid-template-columns:1fr 1fr}.grid{grid-template-columns:1fr}body{padding:12px}section,article{padding:12px}b{font-size:22px}}
+button{border:0;border-radius:8px;padding:9px 14px;background:#53e1c0;color:#0b1924;font-weight:700;cursor:pointer}#controls{margin:12px 0 0} [hidden]{display:none!important}</style>
+<header><div><strong class=tag>GO-MO　 /　 LAMBDA V2　 /　 LAB</strong><h1>Giám sát giao thông</h1><p><span id="run">Đang kết nối</span> · Phát lại mô phỏng tăng tốc · 180 phút Madrid</p></div><div><strong id=live>Đang kết nối…</strong><p id=time></p></div></header>
+<main><article><small>Cảm biến trong lượt</small><b id=count>—</b><p id=sent></p></article><article><small>M17 · Mẫu giám sát</small><b id=seq>—</b><p id=pos></p></article><article><small>Tổng tồn đọng theo nhóm</small><b id=lag>—</b><p id=phase></p></article><article><small>Batch · M07</small><b id=batch>—</b><p id=jobs></p></article></main>
+<div id=warn></div><p id=disk></p>
+<div class=grid><section><div class=line><h2>Kafka · M17</h2><small id=range></small></div><svg id=chart viewBox="0 0 600 100" preserveAspectRatio=none></svg>
+<table><thead><tr><th>Nhóm</th><th>Đã đọc</th><th>Offset cuối</th><th>Còn lại</th></tr></thead><tbody id=rows></tbody></table>
+<p>Mỗi nhóm đọc riêng. Một bản ghi có thể được tính nhiều lần trong tổng tồn đọng.</p></section>
+<div><section><div class=line><h2>Cảm biến 1001 · W1</h2><strong id=minute></strong></div><p id=stamp></p><b id=flow>—</b><p id=detail></p><svg id=traffic viewBox="0 0 600 100" preserveAspectRatio=none></svg><progress id=bar max=180 value=0></progress><div id=controls hidden class=line><button id=play>Xem lại 180 phút</button><small id=mode>Chỉ phát lại biểu đồ W1</small></div><p>Lưu lượng từng phút đã ghi · giờ Madrid</p></section>
+<section style="margin-top:12px"><h2>Đối chiếu Batch và dự báo</h2><b id=forecast>—</b><p id=hours></p><p id=overlap></p><p id=result></p></section></div></div>
+<div class=line><p>Tự cập nhật mỗi 3 giây · V2 cách ly</p><a href="/details" target="_blank">Mở kết quả đã công bố ↗</a></div>
+<script>
+const el=id=>document.getElementById(id),set=(id,s)=>el(id).textContent=s,n=v=>v.toLocaleString('vi-VN');
+function plot(id,a,color){let max=Math.max(1,...a);el(id).innerHTML=a.length?'<polyline fill="none" stroke="'+color+'" stroke-width="3" vector-effect="non-scaling-stroke" points="'+a.map((v,i)=>[600*i/Math.max(1,a.length-1),96-90*v/max].join(',')).join(' ')+'"/>':''}
+let playing=false,historyW1=[],timer;
+function drawMinutes(values){const m=values.at(-1);set('minute',values.length+' / 180');el('bar').value=values.length;
+set('stamp',m?new Date(m[1]).toLocaleString('vi-VN',{timeZone:'Europe/Madrid'}):'Chờ Speed Layer ghi số đo đầu tiên');
+set('flow',m?n(m[2])+' xe/giờ':'—');set('detail',m?'Chiếm dụng '+m[3]+'% · Tốc độ '+m[4]+' km/h':'');plot('traffic',values.map(x=>x[2]),'#8dcaff');
+}
+function finish(){clearInterval(timer);playing=false;drawMinutes(historyW1);set('play','Xem lại 180 phút');set('mode','Chỉ phát lại biểu đồ W1')}
+el('play').onclick=()=>{
+ if(playing){finish();return}
+ playing=true;let index=1;set('play','Dừng xem lại');set('mode','Đang xem lại W1 · 4 phút/giây');
+ drawMinutes(historyW1.slice(0,1));
+ timer=setInterval(()=>{if(++index>=historyW1.length){finish();return}drawMinutes(historyW1.slice(0,index))},250)
+};
+async function update(){try{
+const d=await (await fetch('/data',{cache:'no-store'})).json();if(!d.groups)throw Error();
+if(el('run').textContent!==d.run){finish();historyW1=[]}
+set('run',d.run);
+set('disk','Ổ '+d.disk.volume.slice(0,2)+' còn '+(d.disk.free_bytes/2**30).toFixed(1)+' GiB · Hệ thống còn '+(d.disk.system_free/2**30).toFixed(1)+' GiB'+(d.disk.ready?'':' · Tạm khóa lượt tải mới, vẫn có thể xem lại biểu đồ.'));
+
+set('live',d.published?'✓ Đã công bố':Date.now()-d.at>60000?'Mẫu cuối đã quá 60 giây':'● Đang cập nhật');
+set('time','Mẫu lúc '+new Date(d.at).toLocaleTimeString('vi-VN'));set('count',n(d.count));set('sent',n(d.groups.G01[1])+' bản ghi đầu vào');
+set('seq',d.seq);set('pos',d.positions+' vị trí Kafka');set('lag',n(d.lag));set('phase',({route:'Tiếp nhận và lưu thô',cleaner:'Làm sạch',stream:'Cửa sổ W1 và W2',bus:'Dự báo',archive:'Lưu kết quả',ages:'Kiểm tra Kafka',clock:'Lập lịch Batch',publication:'Xuất bản',verify:'Xác minh',idle:'Đã xử lý'})[d.stage]||d.stage);
+set('batch',({idle:'Chờ dữ liệu',running:'Đang chạy',verified:'Đã xác minh',published:'Đã ghi'})[d.batch]||d.batch);
+set('jobs',d.jobs.length?d.jobs.filter(x=>x==='done').length+' / '+d.jobs.length+' tác vụ xong':'Theo lịch M07');
+set('warn',d.alerts.join(' · '));set('range','Tồn đọng · mẫu '+d.history[0][0]+' – '+d.seq);plot('chart',d.history.map(x=>x[1]),'#53e1c0');
+el('rows').innerHTML=Object.entries(d.groups).map(([g,a])=>'<tr><td>'+g+'</td>'+a.map(v=>'<td>'+n(v)+'</td>').join('')+'</tr>').join('');
+historyW1=d.minutes;
+el('controls').hidden=!d.published || d.minutes.length!==180;
+if(!playing)drawMinutes(historyW1);
+set('forecast',d.points?n(d.points)+' điểm dự báo':'Chờ M10');set('hours',d.hours.length?'M08 · '+d.hours.filter(x=>x===0).length+' / 3 giờ khớp':'M08 · Chờ đối chiếu theo giờ');set('overlap','Mẫu M17 quan sát khi Batch chạy · '+d.history.filter(x=>x[2]==='running').length);set('result',d.published?'Đã công bố · '+d.stream:d.sealed?'Đang nạp kết quả vào dashboard':'')
+}catch(e){set('live','Chờ dữ liệu V2…')}finally{setTimeout(update,3000)}}update()
+</script></html>
+

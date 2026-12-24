@@ -1,5 +1,7 @@
 # M15 · Dự báo W3 toàn mạng
 
+> G05 V2 nhận W2 và ghi dự báo vào topic riêng theo lượt. Các tên topic cố định bên dưới thuộc V1. [Xem phân rã V2](../PHAN_RA_KIEN_TRUC_GO_MO.md).
+
 G05 (`gomo-inference`) đọc cả ba partition của `gomo.traffic.15m`. Một tiến trình giữ một [Predictor M10](../M10/inference.py) trong bộ nhớ và gửi dự báo tới `gomo.forecast`. [G06 và G07](../M16/README.md) nhận hai bản độc lập.
 
 ## Chạy trong WSL GO-MO
@@ -40,7 +42,7 @@ wsl -d GO-MO -u gomo -- bash M15/run.sh --db /var/lib/gomo/m16/dashboard.sqlite 
 
 Ngày 12/12/2026, G05 nhận 57.707 bản ghi, khởi động lại ở 11/12, tạo hai lượt có độ phủ 98,92%. G06 trả đủ 53.268 dòng mỗi lượt, sai lệch lớn nhất so với M10 trên cùng đầu vào bằng 0. G07 công bố hai marker và đọc lại được cả hai bảng ORC. Truy vấn Hive lượt thứ hai kiểm tra đủ 4.439 ID tại mỗi chân trời.
 
-[Kết quả G05–G07](../tests/runtime/m15/m15_a53465aaf41e/acceptance.json) · [Hive theo chân trời](../tests/runtime/m15/m15_a53465aaf41e/hive-by-horizon.tsv) · [Kiểm thử tự động](../tests/runtime/m15/unit.log)
+Kết quả G05–G07 (`tests/runtime/m15/m15_a53465aaf41e/acceptance.json`) · Hive theo chân trời (`tests/runtime/m15/m15_a53465aaf41e/hive-by-horizon.tsv`) · Kiểm thử tự động (`tests/runtime/m15/unit.log`)
 
 [Kiểm thử cục bộ](../tests/test_m15.py) kiểm tra tiến độ các partition, kết thúc phát lại, độ phủ, DST Madrid, mất mốc, gửi lại và hai cửa sổ chung 11 mốc. [Kiểm thử tích hợp](../tests/check_m15.py) đọc ba marker Clean đã xác minh, tạo bản ghi theo định dạng G04, dùng topic và nhóm Kafka tạm, HDFS và database Hive riêng. Phép thử này bắt đầu ở đầu ra W2. Mốc 04:00 sao chép 03:45 để thử bước dịch thứ hai.
 

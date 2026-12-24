@@ -1,5 +1,7 @@
 # M07 · Điều phối GO-MO bằng Apache Oozie
 
+> V2 dùng bộ hẹn giờ systemd và biên nhận G08 cho Batch. Xem [phân rã V2](../PHAN_RA_KIEN_TRUC_GO_MO.md). Các lệnh chạy trên GO-MO bên dưới thuộc bản nền V1.
+
 ## Chạy lại nhiều giờ lịch sử
 
 Thêm `--hourly-replay` khi gửi Coordinator để xử lý mỗi giờ đã đóng một lần. Lệnh tạo bản XML riêng theo checksum, giữ đường dẫn workflow đã triển khai, điều kiện `_READY`, thứ tự FIFO và giới hạn một workflow đồng thời. Lịch thường trực vẫn chạy mỗi 15 phút. Chọn khoảng UTC ngoài phạm vi lịch đang chạy. Ngày 08/01/2022, các tick 10:00, 11:00 và 12:00 UTC lần lượt đợi Raw lúc 10:00, 11:00 và 12:00 Madrid do lệch múi giờ một tiếng và chọn giờ đã đóng.
@@ -66,7 +68,7 @@ Nhật ký launcher nằm trong YARN. Mỗi workflow giữ phạm vi và các sc
 
 Coordinator `0000000-261212225442627-oozie-gomo-C` dùng `v17-m10`, có tick đầu lúc 22:30 ngày 12/12 và giữ mốc kết thúc 22:30 ngày 14/12/2026 theo giờ Việt Nam. Lịch dùng snapshot `sqoop_daa556f2647ede7977bd2b0c`, metadata mặc định, checkpoint `best_model.pt` đã khóa và tắt M09. Các tick chạy theo FIFO với `concurrency=1`. Cần giữ [cụm GO-MO](../M00/README.md) hoạt động để Oozie nhận dữ liệu đúng hạn.
 
-Khi kiểm tra, lịch `v4` còn chờ các giờ ngày 08/12 và chưa có workflow nào đang chạy. Đã tạm dừng lịch này trước khi nộp lịch mới, rồi kết thúc hẳn sau khi Oozie khởi chạy workflow từ lịch mới. [Trước khi chuyển](../tests/runtime/m07_cutover_20261212/before.json) · [Hai tick chờ cùng dấu](../tests/runtime/m07_cutover_20261212/waiting.json) · [Lịch cũ đã dừng](../tests/runtime/m07_cutover_20261212/retired.json).
+Khi kiểm tra, lịch `v4` còn chờ các giờ ngày 08/12 và chưa có workflow nào đang chạy. Đã tạm dừng lịch này trước khi nộp lịch mới, rồi kết thúc hẳn sau khi Oozie khởi chạy workflow từ lịch mới. Trước khi chuyển (`tests/runtime/m07_cutover_20261212/before.json`) · Hai tick chờ cùng dấu (`tests/runtime/m07_cutover_20261212/waiting.json`) · Lịch cũ đã dừng (`tests/runtime/m07_cutover_20261212/retired.json`).
 
 Kiểm tra lịch từ PowerShell. Khi cần gia hạn, thay đổi thời hạn của chính Coordinator đang chạy để tránh tạo lịch trùng. Giới hạn một workflow chỉ có hiệu lực trong từng Coordinator.
 
@@ -76,13 +78,13 @@ wsl -d GO-MO -u gomo -- bash M07/run.sh info 0000000-261212225442627-oozie-gomo-
 
 ### Nghiệm thu hai tick cùng giờ Raw
 
-[M02 và Flume](../tests/runtime/m07_cutover_20261212/ingest.log) phát lại 17.672 dòng của 03:00 ngày 01/01/2022, đổi thời gian thành 15:00 ngày 12/12/2026 theo Madrid. Đây là dữ liệu thử. Phân vùng Raw này trước đó chưa có trên cụm. Sau khi Hive xác nhận số dòng, M02 ghi `_READY` cho 14:00 UTC. Hai tick 15:30 và 15:45 UTC đều đã ở trạng thái `WAITING` trước khi có dấu. Không gửi workflow thủ công.
+M02 và Flume (`tests/runtime/m07_cutover_20261212/ingest.log`) phát lại 17.672 dòng của 03:00 ngày 01/01/2022, đổi thời gian thành 15:00 ngày 12/12/2026 theo Madrid. Đây là dữ liệu thử. Phân vùng Raw này trước đó chưa có trên cụm. Sau khi Hive xác nhận số dòng, M02 ghi `_READY` cho 14:00 UTC. Hai tick 15:30 và 15:45 UTC đều đã ở trạng thái `WAITING` trước khi có dấu. Không gửi workflow thủ công.
 
-[Tick 1](../tests/runtime/m07_cutover_20261212/tick-1.json) tạo workflow `0000001-261212225442627-oozie-gomo-W`. Action `verify-clean` chuyển trực tiếp sang `forecast-m10`. [Biên nhận dự báo](../tests/runtime/m07_cutover_20261212/forecast.json) trỏ tới đúng Clean và [marker M10](../tests/runtime/m07_cutover_20261212/_FORECAST_READY). [Hive](../tests/runtime/m07_cutover_20261212/hive-by-horizon.tsv) trả 4.439 cảm biến khác nhau cho từng mốc từ 16:00 đến 18:45 Madrid, tổng 53.268 dòng. Hai giờ trước giờ thử thiếu dữ liệu trong [manifest](../tests/runtime/m07_cutover_20261212/manifest.json). Phép thử chỉ đánh giá việc xử lý và công bố.
+Tick 1 (`tests/runtime/m07_cutover_20261212/tick-1.json`) tạo workflow `0000001-261212225442627-oozie-gomo-W`. Action `verify-clean` chuyển trực tiếp sang `forecast-m10`. Biên nhận dự báo (`tests/runtime/m07_cutover_20261212/forecast.json`) trỏ tới đúng Clean và marker M10 (`tests/runtime/m07_cutover_20261212/_FORECAST_READY`). Hive (`tests/runtime/m07_cutover_20261212/hive-by-horizon.tsv`) trả 4.439 cảm biến khác nhau cho từng mốc từ 16:00 đến 18:45 Madrid, tổng 53.268 dòng. Hai giờ trước giờ thử thiếu dữ liệu trong manifest (`tests/runtime/m07_cutover_20261212/manifest.json`). Phép thử chỉ đánh giá việc xử lý và công bố.
 
-Hive và Pig cùng chạy lúc 23:05:21 giờ Việt Nam. Hive xong lúc 23:06:15, Pig xong lúc 23:06:35, sau đó M08 xác minh và lưu [6 đầu ra Hive và 6 đầu ra Pig](../tests/runtime/m07_cutover_20261212/archive-manifest.json). Workflow đầu kết thúc lúc 23:10:27.
+Hive và Pig cùng chạy lúc 23:05:21 giờ Việt Nam. Hive xong lúc 23:06:15, Pig xong lúc 23:06:35, sau đó M08 xác minh và lưu 6 đầu ra Hive và 6 đầu ra Pig (`tests/runtime/m07_cutover_20261212/archive-manifest.json`). Workflow đầu kết thúc lúc 23:10:27.
 
-[Tick 2](../tests/runtime/m07_cutover_20261212/tick-2.json) mở workflow `0000002-261212225442627-oozie-gomo-W` lúc 23:10:27. Bước `prepare-window` trả `skip=true`, rồi `window-ready` chuyển thẳng đến `done`. [Kiểm tra hai tick](../tests/runtime/m07_cutover_20261212/pair.json) xác nhận cả hai đều `SUCCEEDED`, chỉ có một lượt xử lý đầy đủ. Tick sau dùng lại đúng biên nhận, ID dự báo và bản lưu của tick đầu. [Nhật ký kiểm tra](../tests/runtime/m07_cutover_20261212/tick-check.log) · [Trạng thái các lịch](../tests/runtime/m07_cutover_20261212/after.json).
+Tick 2 (`tests/runtime/m07_cutover_20261212/tick-2.json`) mở workflow `0000002-261212225442627-oozie-gomo-W` lúc 23:10:27. Bước `prepare-window` trả `skip=true`, rồi `window-ready` chuyển thẳng đến `done`. Kiểm tra hai tick (`tests/runtime/m07_cutover_20261212/pair.json`) xác nhận cả hai đều `SUCCEEDED`, chỉ có một lượt xử lý đầy đủ. Tick sau dùng lại đúng biên nhận, ID dự báo và bản lưu của tick đầu. Nhật ký kiểm tra (`tests/runtime/m07_cutover_20261212/tick-check.log`) · Trạng thái các lịch (`tests/runtime/m07_cutover_20261212/after.json`).
 
 Để kiểm tra lại trên GO-MO, chạy từ gốc dự án trong WSL. [Phép kiểm tra hai tick](../tests/check_m07_ticks.py) chỉ đọc Oozie và HDFS. Với cặp khác, thay ID lịch và số thứ tự của tick xử lý đầu tiên.
 
@@ -192,9 +194,9 @@ wsl -d GO-MO -u gomo -- bash tests/run_m07_recovery.sh v4 year=2025/month=01/day
 wsl -d GO-MO -u gomo -- bash -lc 'PYTHONPATH=. python3 -B -m unittest discover -s tests -p test_publication_recovery.py -v'
 ```
 
-Hai ca trên GO-MO kết thúc `SUCCEEDED` với cùng mã workflow ban đầu. Ca `after-pig` dùng lại Pig, tạo bản lưu gồm 10 đầu ra cho 100 dòng Clean và ghi biên nhận mới. Ca `after-archive` dùng lại Pig và bản lưu có đủ 10 đầu ra. Biên nhận cũ của cửa sổ này được giữ nguyên. Cả hai ca xác nhận M05 và hai nhánh phân tích chỉ chạy một lần. Ba bài kiểm thử riêng cũng xác nhận việc từ chối nguồn thay đổi, checksum bản lưu sai và đầu ra Pig thiếu checkpoint. [Ca sau Pig](../tests/runtime/recovery_20261208/after-pig.log) · [Ca sau M08](../tests/runtime/recovery_20261208/after-archive.log) · [Bài kiểm thử riêng](../tests/runtime/recovery_20261208/unit.log).
+Hai ca trên GO-MO kết thúc `SUCCEEDED` với cùng mã workflow ban đầu. Ca `after-pig` dùng lại Pig, tạo bản lưu gồm 10 đầu ra cho 100 dòng Clean và ghi biên nhận mới. Ca `after-archive` dùng lại Pig và bản lưu có đủ 10 đầu ra. Biên nhận cũ của cửa sổ này được giữ nguyên. Cả hai ca xác nhận M05 và hai nhánh phân tích chỉ chạy một lần. Ba bài kiểm thử riêng cũng xác nhận việc từ chối nguồn thay đổi, checksum bản lưu sai và đầu ra Pig thiếu checkpoint. Ca sau Pig (`tests/runtime/recovery_20261208/after-pig.log`) · Ca sau M08 (`tests/runtime/recovery_20261208/after-archive.log`) · Bài kiểm thử riêng (`tests/runtime/recovery_20261208/unit.log`).
 
-Coordinator `0000005-261207194249256-oozie-gomo-C` từng dùng v4. App `v6-clean` đã được triển khai riêng cho lượt chạy thủ công. Bảng công khai `traffic_quality` dùng cấu trúc 12 cột của v4 và Hive đã biên dịch lại thành công câu ghi cũ. [Cập nhật v4](../tests/runtime/recovery_20261208/coordinator-update.log) · [Triển khai v6-clean](../tests/runtime/m03_m05_20261208/compat/m07-deploy.log) · [Kiểm tra tương thích Hive](../tests/runtime/m03_m05_20261208/compat/legacy-schema.log).
+Coordinator `0000005-261207194249256-oozie-gomo-C` từng dùng v4. App `v6-clean` đã được triển khai riêng cho lượt chạy thủ công. Bảng công khai `traffic_quality` dùng cấu trúc 12 cột của v4 và Hive đã biên dịch lại thành công câu ghi cũ. Cập nhật v4 (`tests/runtime/recovery_20261208/coordinator-update.log`) · Triển khai v6-clean (`tests/runtime/m03_m05_20261208/compat/m07-deploy.log`) · Kiểm tra tương thích Hive (`tests/runtime/m03_m05_20261208/compat/legacy-schema.log`).
 
 ## Kết quả trên GO-MO
 

@@ -1,5 +1,7 @@
 # M00 · Hạ tầng GO-MO
 
+> Khởi động V2 bằng `python gomo.py` theo [hướng dẫn V2](../V2_CA_NHAN.md). Xem [phân rã V2](../PHAN_RA_KIEN_TRUC_GO_MO.md). Các lệnh chạy trên GO-MO bên dưới thuộc bản nền V1.
+
 Cụm một nút chạy trên distro WSL2 riêng `GO-MO` (Ubuntu 22.04.5 LTS). Đĩa Linux nằm trong `M00/runtime/wsl` trên ổ D. Các daemon GO-MO chạy dưới tài khoản Linux `gomo`. Hadoop, YARN, Hive và Oozie được quản lý bằng systemd. Flume chạy dưới dạng agent khi nhận tệp. Sqoop và Pig chạy theo lệnh.
 
 | Thành phần | Phiên bản | Điểm truy cập hoặc vai trò |
@@ -50,9 +52,9 @@ wsl -d GO-MO -u root -- journalctl -u gomo-stack-g05 -n 50 --no-pager
 
 ### Nghiệm thu ngày 13/12/2026
 
-[Kết quả kiểm tra](../tests/runtime/stack_20261213/verified.json) trên cụm thật, dùng các topic và nhóm mặc định. [Khởi động](../tests/runtime/stack_20261213/start.json) và [khởi động lần hai](../tests/runtime/stack_20261213/repeat.json) giữ nguyên PID. [Dừng](../tests/runtime/stack_20261213/stop.json) đưa 19 dịch vụ về inactive và [chặn phát](../tests/runtime/stack_20261213/blocked.json). Sau [khởi động lại](../tests/runtime/stack_20261213/restart.json), [bộ kiểm tra](../tests/check_stack.py) đối chiếu inode và SHA-256 nội dung từng bảng trong 5 DB, 37 cửa sổ M17 cùng 21 vị trí Kafka [trước](../tests/runtime/stack_20261213/state-before.json) và [sau](../tests/runtime/stack_20261213/state-after.json).
+Kết quả kiểm tra (`tests/runtime/stack_20261213/verified.json`) trên cụm thật, dùng các topic và nhóm mặc định. Khởi động (`tests/runtime/stack_20261213/start.json`) và khởi động lần hai (`tests/runtime/stack_20261213/repeat.json`) giữ nguyên PID. Dừng (`tests/runtime/stack_20261213/stop.json`) đưa 19 dịch vụ về inactive và chặn phát (`tests/runtime/stack_20261213/blocked.json`). Sau khởi động lại (`tests/runtime/stack_20261213/restart.json`), [bộ kiểm tra](../tests/check_stack.py) đối chiếu inode và SHA-256 nội dung từng bảng trong 5 DB, 37 cửa sổ M17 cùng 21 vị trí Kafka trước (`tests/runtime/stack_20261213/state-before.json`) và sau (`tests/runtime/stack_20261213/state-after.json`).
 
-Luồng mô phỏng `sim_stack13a` có 12 cảm biến, phát 32 phút rồi thêm 15 phút sau khi khởi động lại. [M11 và M17](../tests/runtime/stack_20261213/continued-state.json) ghi nhận 46 phút đã chốt, phút cuối còn mở. G01 lưu 564 bản, G05 nhận 36 bản tổng hợp. [Trạng thái cuối](../tests/runtime/stack_20261213/final.json) có 7 nhóm STABLE và lag bằng 0. W3 còn chờ, G06/G07 chưa nhận dự báo trong phép thử này. Giữ nguyên ngưỡng vận hành.
+Luồng mô phỏng `sim_stack13a` có 12 cảm biến, phát 32 phút rồi thêm 15 phút sau khi khởi động lại. M11 và M17 (`tests/runtime/stack_20261213/continued-state.json`) ghi nhận 46 phút đã chốt, phút cuối còn mở. G01 lưu 564 bản, G05 nhận 36 bản tổng hợp. Trạng thái cuối (`tests/runtime/stack_20261213/final.json`) có 7 nhóm STABLE và lag bằng 0. W3 còn chờ, G06/G07 chưa nhận dự báo trong phép thử này. Giữ nguyên ngưỡng vận hành.
 
 ## Mở cụm và chạy kiểm thử
 

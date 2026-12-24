@@ -1,5 +1,7 @@
 # M10 · Dự báo giao thông GO-MO
 
+> V2 dùng G05 để dự báo khi đủ W3. Đường chạy M10 theo manifest Clean bên dưới phục vụ xử lý theo lô. [Xem phân rã V2](../PHAN_RA_KIEN_TRUC_GO_MO.md).
+
 M10 chạy một lượt dự báo sau khi M07 xác minh đầu ra M05. Mô hình SparseGWN-STID dùng 12 mốc Clean cách nhau 15 phút để dự báo lưu lượng xe và độ chiếm dụng từ +15 phút đến +3 giờ cho từng cảm biến. [Sơ đồ điểm nối](../pipeline-go-mo-forecast.html)
 
 ## Đầu vào và thời điểm dự báo
@@ -99,6 +101,6 @@ Chọn marker khớp mốc chốt và một thư mục minh chứng mới. Kết
 
 Script tái lập của cụm GO-MO chọn dữ liệu Clean ngày 01/01/2022 và mốc chốt 03:45 giờ Madrid. Script dùng các marker thật đã có cho giờ 01, 02 và 03. [Lệnh tái lập ca thử](../tests/runtime/m10_forecast_20261209/run.sh)
 
-**Kết quả trên GO-MO ngày 09/12/2026** — GOMO-M10-01 đạt. Hive đọc đủ 53.268 dòng trong vùng thử cho 4.439 cảm biến ở 12 mốc từ 04:00 đến 06:45 giờ Madrid. Lượt chạy lại dùng cùng `forecast_id`, marker và checksum ORC. [Biên bản nghiệm thu](../tests/runtime/m10_forecast_20261209/cluster-pass/acceptance.json) · [Đối chiếu 12 mốc trên Hive](../tests/runtime/m10_forecast_20261209/cluster-pass/hive-by-horizon.tsv)
+**Kết quả trên GO-MO ngày 09/12/2026** — GOMO-M10-01 đạt. Hive đọc đủ 53.268 dòng trong vùng thử cho 4.439 cảm biến ở 12 mốc từ 04:00 đến 06:45 giờ Madrid. Lượt chạy lại dùng cùng `forecast_id`, marker và checksum ORC. Biên bản nghiệm thu (`tests/runtime/m10_forecast_20261209/cluster-pass/acceptance.json`) · Đối chiếu 12 mốc trên Hive (`tests/runtime/m10_forecast_20261209/cluster-pass/hive-by-horizon.tsv`)
 
 **Nghiệm thu lại với checkpoint epoch 40.** M10 chạy bằng đường dẫn mặc định. Manifest khớp SHA-256 của checkpoint mới. Hive đọc đủ 53.268 dòng và lượt chạy lại dùng lại bản công bố đã xác minh. [Biên bản checkpoint mới](../tests/runtime/m10_checkpoint_20261209/retest/acceptance.json)

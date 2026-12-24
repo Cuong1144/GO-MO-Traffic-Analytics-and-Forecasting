@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 540" role="img" aria-labelledby="title desc">
+<title id="title">GO-MO V2 · Thời gian theo mốc xử lý</title>
+<desc id="desc">Năm lượt mô phỏng, mỗi lượt 799.020 bản ghi. Các đoạn đo khoảng cách giữa hai biên nhận liên tiếp được chọn.</desc>
+<rect width="1120" height="540" rx="16" fill="#f4f7fa"/>
+<g font-family="Segoe UI,Arial,sans-serif" fill="#163752">
+<text x="36" y="45" font-size="16" font-weight="700" text-anchor="start">GO-MO   /   LAMBDA V2                                     799.020 BẢN GHI MỖI LƯỢT</text>
+<text x="36" y="93" font-size="32" font-weight="700" text-anchor="start">Thời gian từ mốc đầu đến khi xác minh xong</text>
+<rect x="36" y="127" width="16" height="16" rx="3" fill="#163752"/>
+<text x="61" y="142" font-size="18" font-weight="400" text-anchor="start">Đến G01</text>
+<rect x="206" y="127" width="16" height="16" rx="3" fill="#296692"/>
+<text x="231" y="142" font-size="18" font-weight="400" text-anchor="start">Đến W1/W2</text>
+<rect x="406" y="127" width="16" height="16" rx="3" fill="#428b82"/>
+<text x="431" y="142" font-size="18" font-weight="400" text-anchor="start">Đến G07</text>
+<rect x="580" y="127" width="16" height="16" rx="3" fill="#cd642d"/>
+<text x="605" y="142" font-size="18" font-weight="400" text-anchor="start">Đến lịch M07</text>
+<rect x="805" y="127" width="16" height="16" rx="3" fill="#9bacc1"/>
+<text x="830" y="142" font-size="18" font-weight="400" text-anchor="start">Đến xác minh cuối</text>
+<path d="M160.0 169V456" stroke="#ced9e2"/>
+<text x="160.0" y="480" font-size="16" font-weight="400" text-anchor="middle">0</text>
+<path d="M305.0 169V456" stroke="#ced9e2"/>
+<text x="305.0" y="480" font-size="16" font-weight="400" text-anchor="middle">200</text>
+<path d="M450.0 169V456" stroke="#ced9e2"/>
+<text x="450.0" y="480" font-size="16" font-weight="400" text-anchor="middle">400</text>
+<path d="M595.0 169V456" stroke="#ced9e2"/>
+<text x="595.0" y="480" font-size="16" font-weight="400" text-anchor="middle">600</text>
+<path d="M740.0 169V456" stroke="#ced9e2"/>
+<text x="740.0" y="480" font-size="16" font-weight="400" text-anchor="middle">800</text>
+<path d="M885.0 169V456" stroke="#ced9e2"/>
+<text x="885.0" y="480" font-size="16" font-weight="400" text-anchor="middle">1000</text>
+<path d="M1030.0 169V456" stroke="#ced9e2"/>
+<text x="1030.0" y="480" font-size="16" font-weight="400" text-anchor="middle">1200</text>
+<text x="36" y="204" font-size="19" font-weight="600" text-anchor="start">e2e8905</text>
+<rect x="160.00" y="181" width="185.79" height="32" fill="#163752"><title>256.3 s</title></rect>
+<rect x="345.79" y="181" width="176.41" height="32" fill="#296692"><title>243.3 s</title></rect>
+<rect x="522.20" y="181" width="95.11" height="32" fill="#428b82"><title>131.2 s</title></rect>
+<rect x="617.31" y="181" width="64.88" height="32" fill="#cd642d"><title>89.5 s</title></rect>
+<rect x="682.19" y="181" width="45.64" height="32" fill="#9bacc1"><title>63.0 s</title></rect>
+<text x="738" y="204" font-size="18" font-weight="700" text-anchor="start">783,2 s</text>
+<text x="36" y="262" font-size="19" font-weight="600" text-anchor="start">e2e7325</text>
+<rect x="160.00" y="239" width="215.81" height="32" fill="#163752"><title>297.7 s</title></rect>
+<rect x="375.81" y="239" width="228.82" height="32" fill="#296692"><title>315.6 s</title></rect>
+<rect x="604.63" y="239" width="93.08" height="32" fill="#428b82"><title>128.4 s</title></rect>
+<rect x="697.71" y="239" width="183.65" height="32" fill="#cd642d"><title>253.3 s</title></rect>
+<rect x="881.36" y="239" width="49.14" height="32" fill="#9bacc1"><title>67.8 s</title></rect>
+<text x="940" y="262" font-size="18" font-weight="700" text-anchor="start">1062,7 s</text>
+<text x="36" y="320" font-size="19" font-weight="600" text-anchor="start">e2e8379</text>
+<rect x="160.00" y="297" width="139.64" height="32" fill="#163752"><title>192.6 s</title></rect>
+<rect x="299.64" y="297" width="112.23" height="32" fill="#296692"><title>154.8 s</title></rect>
+<rect x="411.87" y="297" width="76.92" height="32" fill="#428b82"><title>106.1 s</title></rect>
+<rect x="488.78" y="297" width="62.15" height="32" fill="#cd642d"><title>85.7 s</title></rect>
+<rect x="550.94" y="297" width="40.89" height="32" fill="#9bacc1"><title>56.4 s</title></rect>
+<text x="602" y="320" font-size="18" font-weight="700" text-anchor="start">595,6 s</text>
+<text x="36" y="378" font-size="19" font-weight="600" text-anchor="start">e2e1080</text>
+<rect x="160.00" y="355" width="130.45" height="32" fill="#163752"><title>179.9 s</title></rect>
+<rect x="290.45" y="355" width="111.10" height="32" fill="#296692"><title>153.2 s</title></rect>
+<rect x="401.55" y="355" width="76.21" height="32" fill="#428b82"><title>105.1 s</title></rect>
+<rect x="477.76" y="355" width="62.46" height="32" fill="#cd642d"><title>86.2 s</title></rect>
+<rect x="540.22" y="355" width="38.53" height="32" fill="#9bacc1"><title>53.1 s</title></rect>
+<text x="589" y="378" font-size="18" font-weight="700" text-anchor="start">577,6 s</text>
+<text x="36" y="436" font-size="19" font-weight="600" text-anchor="start">e2e4355</text>
+<rect x="160.00" y="413" width="143.36" height="32" fill="#163752"><title>197.7 s</title></rect>
+<rect x="303.36" y="413" width="117.88" height="32" fill="#296692"><title>162.6 s</title></rect>
+<rect x="421.24" y="413" width="83.51" height="32" fill="#428b82"><title>115.2 s</title></rect>
+<rect x="504.75" y="413" width="64.40" height="32" fill="#cd642d"><title>88.8 s</title></rect>
+<rect x="569.15" y="413" width="40.29" height="32" fill="#9bacc1"><title>55.6 s</title></rect>
+<text x="619" y="436" font-size="18" font-weight="700" text-anchor="start">619,9 s</text>
+<text x="36" y="519" font-size="17" font-weight="400" text-anchor="start">Trung vị 619,9 giây   ·   Các đoạn tính theo thời điểm ghi biên nhận, gồm cả thời gian chờ.</text>
+</g></svg>

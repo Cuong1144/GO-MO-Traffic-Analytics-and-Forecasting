@@ -52,6 +52,5 @@ if __name__ == '__main__':
         w = csv.writer(f)
         w.writerow(['idelem','quarters','normal_not_interpolated','xml_timestamps_present'])
         w.writerows(report)
-    (BASE/'idelem.txt').write_text(''.join(f'{i}\n' for i in sorted(ids)))
     print(dict(ids=len(ids),xml_times=len(snapshots),missing_all=sum(not r[3] for r in report),
                normal_all=sum(r[2]==12 for r in report),normal=sum(r[2] for r in report),decision='HOLD'))

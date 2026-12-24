@@ -1,5 +1,7 @@
 # M06 · Phân tích dữ liệu theo lượt chạy
 
+> Lượt V2 đã nghiệm thu dùng Hive SQL theo lịch M07. Pig thuộc luồng phân tích nền V1. [Xem phân rã V2](../PHAN_RA_KIEN_TRUC_GO_MO.md).
+
 Plan Analytics chốt các phân vùng `_CLEAN_READY` cùng snapshot và phiên bản metadata Sensors. Ca chạy Raw dùng giờ đích vừa được Verify Clean xác nhận. Ca chạy lại nhận danh sách manifest Clean và có thể chọn một bản Recovered đã công bố. Danh sách giờ trong manifest quyết định phạm vi của cả hai nhánh và của tổng theo ngày.
 
 ## Bộ đầu vào dùng chung

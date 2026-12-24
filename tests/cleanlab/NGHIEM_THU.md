@@ -1,6 +1,8 @@
 # Nghiệm thu Lambda 2.0 trên LAB ngày 23/12/2026
 
-**HOLD**. Giữ định tuyến hiện tại. Các phép thử dưới đây dùng bản cơ sở 2469229 và công cụ trong thư mục này. Biên nhận thô ở tests/runtime/lab trên máy thử.
+> Cập nhật 24/12/2026 · [Lượt e2e4355](../../PHAN_RA_KIEN_TRUC_GO_MO.md#kafka-tests) đã xác minh khởi động nguội V2 sau khi gỡ P0. Phần còn lại ghi nhận các thử nghiệm trước đó.
+
+**Dự án cá nhân đã đạt nghiệm thu V2** theo [biên bản e2e8905](../../V2_CA_NHAN.md). HOLD trong các ghi chú lịch sử bên dưới chỉ áp dụng cho vận hành thực tế. Các phép thử dưới đây dùng bản cơ sở 2469229 và công cụ trong thư mục này. Biên nhận thô ở tests/runtime/lab trên máy thử.
 
 ## Khởi động và phục hồi
 
@@ -13,7 +15,7 @@ Khi bật lại API, tên unit đọc cũ gây lỗi 503. Sau khi áp dụng rea
 - e2e3955 chạy tăng tốc 180 phút mô phỏng × 4.439 cảm biến. Kafka xác nhận 799.020 bản ghi, HDFS có 88 tệp thô. M07 chạy 4 tác vụ, M08 đối chiếu Hive/Tez khớp 3 giờ. M17 có 97 mẫu, 14 mẫu khi Batch chạy, theo dõi 24 vị trí V2, lag cuối bằng 0. API p95 đạt 26,96 ms trên 30 lần gọi.
 - hive2.log dùng 53.016 dòng Madrid ngày 02/01/2022, chu kỳ 15 phút. Lượt đầu dừng do ngưỡng RAM. Lượt đạt tạm dừng timer, API, HistoryServer và broker thường trực của LAB, dùng KRaft riêng. Đã bật lại các unit sau thử. Trong 58,694 giây, Hive/Tez khớp 17.672 dòng mỗi giờ trong 3 giờ. M17 lấy 12 mẫu trên 45 vị trí, 8 vị trí trống, lag từ 53.016 trong Batch về 0. Hai bộ nhóm chạy tuần tự cùng mã, khớp lưới dự báo và ID khi cố định thời điểm. Chưa chứng minh hai phiên bản độc lập chạy song song.
 
-## Hai điều kiện còn mở
+## Hai điều kiện ngoài phạm vi cá nhân
 
 1. [Nguồn Madrid](https://informo.madrid.es/informo/tmadrid/pm.xml) trả 12/12 mẫu hợp lệ khi đọc mỗi 60 giây nhưng chỉ có 3 mốc, cách nhau 300 giây. Khớp 4.268/4.439 ID, thiếu 171, chỉ 287 ID khớp có tốc độ. Cần nguồn đo gốc 60 giây có thời gian và ánh xạ cảm biến, sau đó chạy lại toàn tuyến với Batch và M17 cùng hoạt động. Không nhân bản mẫu để lấp phút.
 2. Trong 20 lần quan sát P0 chỉ thấy kết nối nội bộ MySQL và HDFS, chỉ số Hive bằng 0. Không thấy cấu hình liên quan trong 222 tác vụ, 326 dịch vụ và 3 DSN Windows. GO-MO đang tắt, thiếu nhật ký truy cập từ máy ngoài và xác nhận của chủ ứng dụng. Cần đối chiếu các ứng dụng, lịch đọc, quyền, schema và kết quả truy vấn trong một chu kỳ sử dụng thực trước chuyển tuyến.
@@ -46,6 +48,6 @@ rg --threads 1 --no-filename ',2022-05-10 (08|09|10):' data/traffic_data_2022.cs
 python -B tests/cleanlab/madrid_axis.py
 ```
 
-Đã đối chiếu SHA của best_model.pt với axis.json. Có 53.268 dòng cho 4.439 ID, 47.762 dòng N/0, 3.895 ID đủ 12 dòng N/0. Trong 3 mốc XML có 171 ID vắng ở cả ba. Hai thời kỳ khác nhau, không suy diễn cảm biến đã ngừng hoạt động. Các tệp madrid-axis.csv và idelem.txt chỉ nằm trong tests/runtime/lab. Chưa gửi [bản nháp](solicitud_minuto.md) qua [kênh yêu cầu dữ liệu Madrid](https://datos.madrid.es/pages/solicita-datos).
+Đã đối chiếu SHA của best_model.pt với axis.json. Có 53.268 dòng cho 4.439 ID, 47.762 dòng N/0, 3.895 ID đủ 12 dòng N/0. Trong 3 mốc XML có 171 ID vắng ở cả ba. Hai thời kỳ khác nhau, không suy diễn cảm biến đã ngừng hoạt động.
 
 Lượt 23h05 trên P0 ghi nhận 671 dòng Hive Metastore đều loopback, 30 nhóm Kafka không có thành viên, 45 vị trí giữ nguyên và lag bằng 0. Mở rộng kiểm kê Windows thêm 10002, 19083, 19870, không thấy kết nối phù hợp. Ba cấu hình tường lửa Windows đều tắt ghi kết nối cho phép. M11 và gateway P8 bỏ qua log_message. Không thay cấu hình. Cần nhật ký phía ứng dụng hoặc proxy có thời gian, ứng dụng, điểm truy cập và kết quả truy vấn đã ẩn danh, kèm xác nhận lịch đọc từ chủ ứng dụng. Chưa có nguồn đủ điều kiện chạy lại toàn tuyến.

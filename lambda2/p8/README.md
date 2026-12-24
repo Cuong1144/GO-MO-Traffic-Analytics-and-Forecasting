@@ -1,5 +1,7 @@
 # P8 · Diễn tập trên bản sao GO-MO-P0
 
+> Tài liệu diễn tập trên P0 trước đây. Máy GO-MO-P0 đã được gỡ. Xem [kiến trúc hiện hành](../../PHAN_RA_KIEN_TRUC_GO_MO.md) và [lệnh khởi động V2](../../V2_CA_NHAN.md). Các lệnh P0 dưới đây chỉ dùng để tra cứu lịch sử.
+
 [Vận hành thường trực](resident/README.md) · [Nghiệm thu phục hồi](resident/NGHIEM_THU.md)
 
 [Biên bản e2e2 và điều kiện đóng P8](e2e/NGHIEM_THU_TU_DONG.md) ghi kết quả từ danh mục CSV mới, G01–G08, timer M07, M17 trực tiếp đến Dashboard. Kiểm tra lại bằng `python -B -m lambda2.p8.e2e.review e2e2`. Vẫn giữ V1.

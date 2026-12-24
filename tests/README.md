@@ -1,5 +1,7 @@
 # Kiểm thử liên kết M00–M04
 
+> Để kiểm tra V2 cá nhân sau khi gỡ P0, xem [hướng dẫn nghiệm thu](../V2_CA_NHAN.md) và [bảng kết quả](../PHAN_RA_KIEN_TRUC_GO_MO.md#kafka-tests). Các bước M00–M04 bên dưới thuộc bản nền.
+
 Chạy trên Windows có PowerShell 7, Python, g++ và ripgrep. Distro `GO-MO` cần có môi trường M00 và snapshot Sensors đã được M03 công bố.
 
 ```powershell

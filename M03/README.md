@@ -1,5 +1,7 @@
 # M03 · Nhập Sensors qua MySQL và Sqoop
 
+> V2 nhập trực tiếp danh mục Sensors từ CSV cùng thông tin M01. Quy trình Sqoop bên dưới thuộc V1. [Xem phân rã V2](../PHAN_RA_KIEN_TRUC_GO_MO.md).
+
 Tệp Sensors được kiểm tra cột, kiểu số, khóa ID và các trường bắt buộc trước khi nạp vào `gomo_sensors.traffic_sensors`. MySQL dùng khóa chính `(snapshot_id, id)`, bảo đảm mỗi ID xuất hiện một lần trong từng snapshot. Một tệp có nội dung mới tạo snapshot mới dựa trên SHA-256. Các phiên bản cũ được giữ để có thể tham chiếu lại.
 
 Sqoop kết nối MySQL trên cổng `13306` bằng tài khoản chỉ đọc `gomo_sqoop`, Connector/J của M00 và tệp mật khẩu trong Linux. Một mapper ghi CSV không tiêu đề, giữ tên có dấu phẩy và xuất NULL dưới dạng trường rỗng. Script so sánh tập ID và toàn bộ giá trị từng dòng từ CSV gốc, MySQL và HDFS, sau khi chuẩn hóa cách trình bày số. Kết quả hợp lệ được công bố ở `/gomo/raw/sensors/snapshot_id=<mã_snapshot>` rồi đăng ký vào `gomo_raw.sensors`. Khi chạy lại cùng tệp, script xác minh snapshot hiện có và dùng lại. Nếu Sqoop đã hoàn thành ở vùng chờ, script có thể tiếp tục công bố sau khi đối chiếu lại. [Tài liệu Sqoop](https://sqoop.apache.org/docs/1.4.7/SqoopUserGuide.html).

@@ -19,7 +19,7 @@ def lines(path):
             if line.startswith("{")]
 
 
-def simulation(path):
+def simulation(path, *, verify_recovery=False):
     def receipt(name):
         doc = json.loads((path / (name + ".json")).read_bytes())
         require(doc["run"] == path.name and doc["status"] == "PASS", name)
@@ -48,10 +48,16 @@ def simulation(path):
     metrics = receipt("sealed")["metrics"]
     require(len(samples) == metrics["samples"] and len(samples) > 1, "M17 sample count")
     keys = {(f"G{i:02}", p) for i in range(1, 9) for p in range(3)}
+    if verify_recovery:
+        from lambda2.p8.e2e.acceptance import monitor_check
+        cuts = dict(raw=receipt("02-raw")["offsets"], clean=receipt("g02")["offsets"],
+                    w2=sinks["w2_offsets"], forecast=sinks["forecast_offsets"])
+        proof = monitor_check(samples, report["stream_id"], cuts, receipt("ages")["recovered"])
+        require(proof == metrics, "M17 proof differs from sealed metrics")
     for i, row in enumerate(samples):
         parts = row["partitions"]
         require(row["seq"] == i and row["stream"] == report["stream_id"] and not
-                (row["alerts"] or row["unavailable"] or row["faults"]), "M17 gap or alert")
+                ((row["alerts"] and not verify_recovery) or row["unavailable"] or row["faults"]), "M17 gap or alert")
         require(len(parts) == 24 and {(p["branch"], p["partition"]) for p in parts} == keys
                 and all(0 <= p["committed"] <= p["end"] and p["lag"] == p["end"] - p["committed"]
                         for p in parts), "M17 positions")

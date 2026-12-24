@@ -1,10 +1,12 @@
 # Kế hoạch chuyển đổi GO-MO sang Lambda 2.0
 
+> Kế hoạch lịch sử. Từ 24/12/2026, [V2 cá nhân](V2_CA_NHAN.md) đã qua khởi động nguội sau khi gỡ P0. V1 được giữ dự phòng. [Kiến trúc thực thi](PHAN_RA_KIEN_TRUC_GO_MO.md) phân biệt đường đã chạy và các nhánh mở rộng.
+
 **Cập nhật ngày 20/12/2026.** GO-MO-P0 đã [đạt 8/8 nhóm nghiệm thu](lambda2/p6/NGHIEM_THU_RUT_GON.md) theo [quy trình rút gọn cho laptop](lambda2/p6/DE_XUAT_T06_LAPTOP.md). V1 vẫn phục vụ. V2 chỉ nhận các lượt đọc thử. Phiên bản ứng dụng và phiên bản schema là hai khái niệm riêng.
 
 **Phạm vi nghiệm thu.** Trên bản sao, thay phép chờ liên tục 24 giờ và 7 ngày bằng các bài độc lập ở P6–P8 dưới đây. Mỗi bài có mã phiên, số liệu gốc và kết luận riêng. Chỉ chạy lại bài chưa đạt, không ghép thời gian hai phiên hoặc sửa biên bản cũ. Phân biệt giờ dữ liệu với giờ theo đồng hồ. Không thu ngắn thời hạn giữ dữ liệu, cửa sổ nghiệp vụ, lịch vận hành hoặc thay đổi điều kiện gỡ dịch vụ thật. Kết quả rút gọn không xác nhận độ bền 24 giờ hay một tuần và không cấp quyền chuyển thật.
 
-[Sơ đồ hiện tại](pipeline-go-mo-lambda.html) · [Sơ đồ đích](pipeline-go-mo-lambda-2.html) · [Đặc tả Lambda 2.0](output/GO-MO-Lambda-module.html) · [Nghiệm thu gốc](tests/NGHIEM_THU_07.md)
+[Sơ đồ V1 khi lập kế hoạch](pipeline-go-mo-lambda.html) · [Thiết kế đích ban đầu](pipeline-go-mo-lambda-2-plan.html) · [Phân rã V2 hiện hành](PHAN_RA_KIEN_TRUC_GO_MO.md) · [Nghiệm thu gốc](tests/NGHIEM_THU_07.md)
 
 ## 1. Mục tiêu và giới hạn
 

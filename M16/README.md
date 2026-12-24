@@ -1,5 +1,7 @@
 # M16 · Lưu nguồn và phục vụ dự báo Kafka
 
+> V2 tách G01 lưu Raw và G08 cấp dữ liệu Batch. Bước chuyển lô qua Flume thuộc V1. [Xem phân rã V2](../PHAN_RA_KIEN_TRUC_GO_MO.md).
+
 Ba worker độc lập dùng [M12](../M12/README.md). Chạy mỗi lệnh dưới đây trong một cửa sổ PowerShell từ gốc dự án. Dùng Python CPU của M00, PyArrow của [M07.14](../M07/README.md) và thư viện Kafka của M12. Mỗi nhóm có một worker trên WSL2. Thêm `--once` để thoát sau lần đọc trống 3 giây khi đã nhận phân công partition.
 
 ```powershell
@@ -29,11 +31,11 @@ wsl -d GO-MO -u gomo -- bash M16/run.sh G01 --db /var/lib/gomo/m16/raw.sqlite --
 
 ### Nghiệm thu ngày 13/12/2026 trên GO-MO
 
-Chọn giờ 10:00 Madrid ngày 04/01/2022, ngoài phạm vi lịch thường trực. Coordinator lịch sử `0000000-261213130349346-oozie-gomo-C` có một tick lúc 10:00 UTC, chờ giờ đóng 09:00 UTC. [Khi mới có 59 phút](../tests/runtime/g01_20261213/partial.json), G01 đã lưu 708 sự kiện, chưa có Raw hay dấu hoàn tất, tick ở `WAITING`. Thêm 12 sự kiện phút 10:59, [Flume chuyển một lô](../tests/runtime/g01_20261213/worker.log). [Hive](../tests/runtime/g01_20261213/hive-verified.tsv) đếm 12 ID khác nhau tại mỗi mốc 10:00, 10:15, 10:30 và 10:45.
+Chọn giờ 10:00 Madrid ngày 04/01/2022, ngoài phạm vi lịch thường trực. Coordinator lịch sử `0000000-261213130349346-oozie-gomo-C` có một tick lúc 10:00 UTC, chờ giờ đóng 09:00 UTC. Khi mới có 59 phút (`tests/runtime/g01_20261213/partial.json`), G01 đã lưu 708 sự kiện, chưa có Raw hay dấu hoàn tất, tick ở `WAITING`. Thêm 12 sự kiện phút 10:59, Flume chuyển một lô (`tests/runtime/g01_20261213/worker.log`). Hive (`tests/runtime/g01_20261213/hive-verified.tsv`) đếm 12 ID khác nhau tại mỗi mốc 10:00, 10:15, 10:30 và 10:45.
 
-[Dấu UTC](../tests/runtime/g01_20261213/_READY) tự kích hoạt workflow `0000001-261213130349346-oozie-gomo-W`. [Cửa sổ của M07](../tests/runtime/g01_20261213/window.json) khớp giờ, snapshot và metadata của [biên nhận G01](../tests/runtime/g01_20261213/_M02_READY). Phạm vi nghiệm thu kết thúc khi M07 nhận đúng giờ tại `prepare-window`.
+Dấu UTC (`tests/runtime/g01_20261213/_READY`) tự kích hoạt workflow `0000001-261213130349346-oozie-gomo-W`. Cửa sổ của M07 (`tests/runtime/g01_20261213/window.json`) khớp giờ, snapshot và metadata của biên nhận G01 (`tests/runtime/g01_20261213/_M02_READY`). Phạm vi nghiệm thu kết thúc khi M07 nhận đúng giờ tại `prepare-window`.
 
-Gửi lại hai phần 59 phút và 1 phút, G01 lưu 1.440 bản tin với 720 ID sự kiện khác nhau. [Đối chiếu](../tests/runtime/g01_20261213/acceptance.json) xác nhận chỉ có một lượt bàn giao, ID tệp Raw và hai dấu giữ nguyên. [Chạy lại M02](../tests/runtime/g01_20261213/m02-retry.log) dùng lại tệp đã có. [Nạp CSV trực tiếp](../tests/runtime/g01_20261213/manual-rejected.log) bị từ chối. [Kiểm thử M16 và M17](../tests/runtime/g01_20261213/unit.log) bao gồm trường hợp cùng CSV nhưng khác luồng.
+Gửi lại hai phần 59 phút và 1 phút, G01 lưu 1.440 bản tin với 720 ID sự kiện khác nhau. Đối chiếu (`tests/runtime/g01_20261213/acceptance.json`) xác nhận chỉ có một lượt bàn giao, ID tệp Raw và hai dấu giữ nguyên. Chạy lại M02 (`tests/runtime/g01_20261213/m02-retry.log`) dùng lại tệp đã có. Nạp CSV trực tiếp (`tests/runtime/g01_20261213/manual-rejected.log`) bị từ chối. Kiểm thử M16 và M17 (`tests/runtime/g01_20261213/unit.log`) bao gồm trường hợp cùng CSV nhưng khác luồng.
 
 Kiểm tra lại [đường bàn giao thật](../tests/check_g01_handoff.py) trong WSL với tài khoản `gomo` từ gốc dự án. Lệnh chỉ đọc trên cụm và lưu bằng chứng cục bộ.
 
@@ -74,4 +76,4 @@ Offset chỉ được xác nhận sau khi ghi trạng thái bền vững và x�
 
 [Kiểm thử Kafka](../tests/check_m16.py) nhận đường dẫn marker M10 v1, tạo topic và nhóm tạm, chia lại bảng thật thành 27 phần. Kiểm thử xác minh G06 chờ 26/27, mở lại worker và nhận phần cuối, đối chiếu ORC G07 với bảng gốc rồi đọc Hive. [Kiểm thử Flume](../tests/check_m16_flume.py) dùng lại thư mục kết quả để chạy M02 và M04 với HDFS và database riêng, thay tín hiệu kích hoạt M07 bằng kiểm tra lời gọi. [Kiểm thử cục bộ](../tests/test_m16.py) bao gồm lỗi SQLite, lỗi Hive, dòng trùng, thiếu, xung đột và nguồn 15 phút.
 
-Ngày 12/12/2026, hai cảm biến × 60 phút tạo 8 dòng qua Flume và Hive. G06 và G07 cùng nhận 53.268 dòng, gồm 4.439 ID tại mỗi chân trời. [Kết quả trên máy GO-MO](../tests/runtime/m16/m16_251441be665b/acceptance.json) · [Đối chiếu Hive](../tests/runtime/m16/m16_251441be665b/hive-by-horizon.tsv) · [Nhật ký Flume](../tests/runtime/m16/flume.log).
+Ngày 12/12/2026, hai cảm biến × 60 phút tạo 8 dòng qua Flume và Hive. G06 và G07 cùng nhận 53.268 dòng, gồm 4.439 ID tại mỗi chân trời. Kết quả trên máy GO-MO (`tests/runtime/m16/m16_251441be665b/acceptance.json`) · Đối chiếu Hive (`tests/runtime/m16/m16_251441be665b/hive-by-horizon.tsv`) · Nhật ký Flume (`tests/runtime/m16/flume.log`).

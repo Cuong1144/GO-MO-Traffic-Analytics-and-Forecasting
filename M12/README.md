@@ -1,5 +1,7 @@
 # M12 · Hạ tầng Kafka trên GO-MO
 
+> V2 tạo cụm KRaft riêng theo lượt, gồm 8 nhóm đọc và 24 vị trí. Xem [phân rã V2](../PHAN_RA_KIEN_TRUC_GO_MO.md). Các lệnh chạy trên GO-MO bên dưới thuộc bản nền V1.
+
 Một tiến trình Kafka 4.4.0 chạy cả broker và controller KRaft trong WSL2. Ứng dụng kết nối `127.0.0.1:9092`. Cổng `9093` dành cho controller. Cả hai chỉ lắng nghe trên loopback, dùng PLAINTEXT. Một nút có hệ số sao chép 1. Nếu nút dừng, cả đọc lẫn ghi đều bị gián đoạn. Mất đĩa có thể mất dữ liệu.
 
 ## Vận hành
@@ -46,7 +48,7 @@ Các con số trên là ước tính. Partition nhận nhiều dữ liệu hoặ
 
 ## Giao diện cho M13–M16
 
-Dùng `/opt/gomo/kafka-python/bin/python` từ gốc dự án. [Bảng định tuyến G01–G07](../PHAN_RA_KIEN_TRUC_GO_MO.md#consumer-groups) tương ứng với `M12.clients.GROUPS`. M12 cung cấp cấu hình và hàm tạo client. [M16](../M16/README.md) đã triển khai G01, G06 và G07. [M14](../M14/README.md) chạy G02–G04. [M15](../M15/README.md) chạy G05.
+Dùng `/opt/gomo/kafka-python/bin/python` từ gốc dự án. [Bảng định tuyến G01–G07](../PHAN_RA_KIEN_TRUC_GO_MO_V1.md#consumer-groups) tương ứng với `M12.clients.GROUPS`. M12 cung cấp cấu hình và hàm tạo client. [M16](../M16/README.md) đã triển khai G01, G06 và G07. [M14](../M14/README.md) chạy G02–G04. [M15](../M15/README.md) chạy G05.
 
 - `producer()` bật idempotence và `acks=all`. Khi gửi số đo, dùng cùng khóa `str(sensor_id).encode("utf-8")` để giữ thứ tự theo cảm biến trên mỗi topic. Xử lý lỗi delivery và chờ xác nhận trước khi commit đầu vào.
 - `consumer("G03")` đăng ký đúng topic và `group.id` của G03. Mặc định chạy một consumer mỗi nhóm. Bắt đầu từ offset đã lưu hoặc bản ghi sớm nhất còn lại. Client tắt tự động lưu và commit offset. Sau khi đã ghi bền vững kết quả và trạng thái, gọi `client.commit(message=msg, asynchronous=False)` cho phần liên tục đã xử lý, kiểm tra lỗi từng partition. Khi ghi ngoài Kafka, chống cộng trùng bằng khóa và giao dịch.
@@ -56,6 +58,6 @@ Dùng `/opt/gomo/kafka-python/bin/python` từ gốc dự án. [Bảng định t
 
 [Phép thử](smoke.py) tạo bốn topic và bảy nhóm có tiền tố ngẫu nhiên, sau đó dọn các tài nguyên thử. Hai lượt gửi mỗi lượt một bản ghi trên từng partition của bốn topic. Lượt đầu cả bảy nhóm cùng đạt offset 1 trên cả ba partition. Lượt sau G01 và G07 dừng, G05 đọc nhưng chưa commit. G02, G03, G04 và G06 đạt offset 2. Khi mở lại G01, G05 và G07, cả bảy nhóm đều đạt offset 2. Thêm một worker G02 cho kết quả chia partition `[0, 1]` và `[2]`.
 
-Sau khi khởi động lại dịch vụ và chạy lại setup, checksum của `meta.properties` giữ nguyên và cả 21 offset thật vẫn bằng 0. Có thể xem [log thử](../tests/runtime/m12/smoke.log), [trạng thái](../tests/runtime/m12/status.log) và [quorum](../tests/runtime/m12/quorum.log) trên máy triển khai. Các log cục bộ nằm ngoài Git.
+Sau khi khởi động lại dịch vụ và chạy lại setup, checksum của `meta.properties` giữ nguyên và cả 21 offset thật vẫn bằng 0. Có thể xem log thử (`tests/runtime/m12/smoke.log`), trạng thái (`tests/runtime/m12/status.log`) và quorum (`tests/runtime/m12/quorum.log`) trên máy triển khai. Các log cục bộ nằm ngoài Git.
 
 Phép thử phát dữ liệu mẫu độc lập vào từng topic. Việc làm sạch, chuyển trạng thái cửa sổ giữa worker, suy luận, công bố lên SQLite, HDFS và Hive thuộc các bước triển khai tiếp theo.

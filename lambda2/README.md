@@ -1,5 +1,7 @@
 # GO-MO Lambda 2.0 · P0 đến P6
 
+> Tài liệu diễn tập trên P0 trước đây. Máy GO-MO-P0 đã được gỡ. Xem [kiến trúc hiện hành](../PHAN_RA_KIEN_TRUC_GO_MO.md) và [lệnh khởi động V2](../V2_CA_NHAN.md). Các lệnh P0 dưới đây chỉ dùng để tra cứu lịch sử.
+
 [Hướng dẫn diễn tập P6](p6/README.md) · [Nghiệm thu từng bước và điều kiện giữ V1](p6/NGHIEM_THU.md)
 
 [Hướng dẫn P5](p5/README.md) · [Nghiệm thu G08, Clean, Hive và M07](p5/NGHIEM_THU.md)

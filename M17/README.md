@@ -1,5 +1,7 @@
 # M17 · Giám sát và phục hồi
 
+> V2 giám sát G01–G08, tương ứng 24 vị trí Kafka. Xem [phân rã V2](../PHAN_RA_KIEN_TRUC_GO_MO.md). Các lệnh chạy trên GO-MO bên dưới thuộc bản nền V1.
+
 ## Theo dõi trên GO-MO
 
 Chạy từ gốc dự án trong PowerShell. M17 lấy mẫu mỗi 10 giây. M11 có thể đang chạy sẵn, đọc tệp mới ở lần làm mới tiếp theo.
