@@ -1,66 +1,93 @@
-# Giám sát và phân tích giao thông từ dữ liệu cảm biến GO-MO
+# GO-MO · Traffic Analytics and Forecasting for Madrid
 
-[Benchmark hệ thống](benchmarks/README.md)
+[Tiếng Việt](README.vi.md) · [Architecture](#architecture) · [Benchmarks](#system-benchmarks) · [Verify the results](#verify-the-results) · [Run the dashboard](#run-the-dashboard)
 
-## Bản chính thức của dự án cá nhân · Lambda V2
+GO-MO is a personal data engineering project that combines minute-by-minute traffic monitoring, network-wide forecasting, and hourly batch analytics. It checks whether the streaming and batch paths agree before publishing a new set of results.
 
-GO-MO xử lý giao thông Madrid theo hai nhịp. Dashboard cập nhật thống kê từng phút. Mỗi 15 phút, cùng một tập dữ liệu được chuyển sang nhánh dự báo toàn mạng và nhánh Batch để đối chiếu theo giờ.
+**Lambda V2** processed **799,020 simulated readings from 4,439 Madrid sensor IDs** in a median of **10 minutes 20 seconds** across five completed local replays. All 15 hourly comparisons matched, and every run finished with zero Kafka consumer lag.
 
-[![Kiến trúc Lambda V2 của GO-MO](pipeline-go-mo-lambda-2.png)](pipeline-go-mo-lambda-2.png)
+## Architecture
 
-[Sơ đồ HTML](pipeline-go-mo-lambda-2.html) · [Phân rã M00–M17](PHAN_RA_KIEN_TRUC_GO_MO.md) · [Định tuyến 8 nhóm Kafka](PHAN_RA_KIEN_TRUC_GO_MO.md#consumer-groups) · [Hướng dẫn vận hành](V2_CA_NHAN.md)
+![GO-MO Lambda V2 routes raw Kafka readings to storage and cleaning. The cleaned stream feeds minute statistics and 15-minute windows shared by forecasting and batch analytics.](docs/images/architecture-v2.svg)
 
-**Nghiệm thu sau khởi động nguội · 24/12/2026.** Lượt `e2e4355` xử lý 799.020 bản ghi mô phỏng từ 4.439 cảm biến trong 180 phút dữ liệu tăng tốc. M17 theo dõi 24 vị trí Kafka, ghi 15 mẫu khi Batch đang chạy và xác nhận lag cuối bằng 0. M08 khớp cả 3 giờ. [Chi tiết phép đo và giới hạn](PHAN_RA_KIEN_TRUC_GO_MO.md#kafka-tests).
+The key design choice is to **share the 15-minute aggregates while keeping forecasting and batch scheduling independent**. Both consumers see the same input. A slow model prediction does not block the batch scheduler.
 
-### Benchmark hệ thống
+| Path | How it works | Implementation |
+| --- | --- | --- |
+| Ingestion | M13 replays simulated readings through Kafka. G01 journals the raw events in SQLite and archives them in HDFS. G02 independently validates and cleans the same stream. | [Ingestion](lambda2/p8/e2e/ingest.py) · [Cleaning](lambda2/p8/e2e/cleaner.py) |
+| Stream processing | G03 updates rolling statistics every minute (W1). G04 creates non-overlapping 15-minute aggregates (W2). | [Windows](lambda2/p8/e2e/stream.py) · [Rolling state](lambda2/p3/ring.py) |
+| Forecasting | G05 assembles 12 consecutive W2 frames across all sensors (W3). SparseGWN-STID predicts traffic flow and occupancy for 12 future steps. G06 prepares the results for serving while G07 archives them in HDFS and Hive. | [Forecast routing](lambda2/p8/e2e/bus.py) · [Archive](lambda2/p8/e2e/archive.py) |
+| Batch analytics | G08 records which frames, offsets, and sensor catalog are ready. A systemd timer triggers M07 to run the batch workflow using ORC and Hive SQL. M08 verifies the results. | [Scheduler](lambda2/p8/e2e/timer.py) · [Batch jobs](lambda2/p8/e2e/batch.py) |
+| Serving | M11 compares each hourly result with 60 minutes of streaming data. The detailed view keeps the previous verified release available while the next one is processed. | [Publication checks](lambda2/p8/e2e/dashboard.py) · [Dashboard](gomo.py) |
+| Monitoring | M17 tracks committed offsets, lag, and batch state across eight consumer groups, each reading three partitions. | [Kafka routes](lambda2/p8/e2e/live.py) · [Acceptance checks](lambda2/p8/e2e/acceptance.py) |
 
-Trên 5 lượt mô phỏng cùng tải, **thời gian trung vị là 10 phút 20 giây cho 799.020 bản ghi**, tương đương 1.289 bản ghi/giây tính từ mốc đầu đến khi xác minh xong. API M11 có p95 từ 29,25 đến 31,43 ms trên máy thử. Cả 5 lượt đều kết thúc với lag Kafka bằng 0.
+[Full architecture diagram](docs/images/architecture-v2.svg) · [Module breakdown and data contracts (Vietnamese)](PHAN_RA_KIEN_TRUC_GO_MO.md)
 
-[Báo cáo và giới hạn phép đo](benchmarks/README.md) · [Biểu đồ thời gian](benchmarks/timings.svg) · [Số liệu CSV](benchmarks/runs.csv)
+## System benchmarks
 
-### Khởi động V2
+Each run replayed **180 minutes of simulated data** using the same sensor ordering and model checkpoint. The five completed runs were recorded on December 23–24, 2026, in a local Windows/WSL2 environment.
 
-Tại thư mục gốc trên máy Windows đã cài `GO-MO-R1-LAB`, chạy lệnh sau trong PowerShell. Ảnh đĩa WSL, dữ liệu và biên nhận cục bộ không đi kèm bản clone Git.
+| Metric | Result | Measurement |
+| --- | ---: | --- |
+| Elapsed time | **619.9 s** | Median from the first recorded milestone through final verification |
+| Effective throughput | **1,289 records/s** | Median of input records divided by elapsed time per run |
+| M11 API latency | **30.41 ms** | Median of five per-run p95 values, 30 local reads per run with up to three concurrent threads |
+| Model inference | **842.6 ms** | Median time for one network-wide prediction call |
+| Forecast output | **53,268 points/run** | 4,439 sensors × 12 future steps |
+| Batch completion | **20/20 jobs** | Three hourly jobs and one summary job per run |
+| Hourly reconciliation | **15/15 matched** | Zero difference between the compared streaming and batch totals |
+| Final Kafka lag | **0 in all five runs** | All 24 monitored consumer-group partition offsets caught up |
+
+![Elapsed times for five GO-MO replays range from 577.6 to 1,062.7 seconds. The median is 619.9 seconds.](docs/images/timings-v2.svg)
+
+The bars show time between recorded milestones, including waits. The slowest run spent 238.7 seconds running batch jobs, compared with a median of 74.3 seconds. Its model inference took just 786.4 ms. Batch scheduling and processing are worth profiling before optimizing inference.
+
+**Scope and limitations.** These measurements describe a fixed replay workload. They do not establish maximum sustained throughput, live sensor availability, or prediction accuracy. The sample includes five completed runs with full logs. An earlier failed attempt was retried and excluded from the timing summary. The elapsed times exclude WSL startup and queueing before the first milestone.
+
+**Cold-start check.** With the previous staging environment removed and V1 stopped, V2 restored the preceding release and published run `e2e4355`. The dashboard status endpoint returned HTTP 503 during the first three polls while waiting for data, then recovered. The M11 latency benchmark measures a separate API.
+
+[Raw benchmark table (CSV)](benchmarks/runs.csv) · [Timing chart](docs/images/timings-v2.svg) · [Methodology and per-run results (Vietnamese)](benchmarks/README.md)
+
+## Verify the results
+
+### From a Git clone
+
+Run the following command from the repository root with Python 3.10 or later. It uses only the standard library and requires no running services.
+
+```bash
+python -B -m unittest discover -s tests/cleanlab -p test_benchmark_v2.py
+```
+
+The tests recompute rates and totals from the CSV and check the published benchmark report and chart. To inspect individual runs, open [runs.csv](benchmarks/runs.csv).
+
+### With the original run logs
+
+If the five local run directories are available under `tests/runtime/lab/`, run the [offline verifier](tests/cleanlab/benchmark_v2.py) to check the recorded offsets, model checkpoint, timestamps, and batch results against the benchmark artifacts.
+
+```bash
+python -B tests/cleanlab/benchmark_v2.py
+```
+
+## Run the dashboard
+
+The dashboard requires Windows, Python, WSL2, and a provisioned `GO-MO-R1-LAB` distribution with the V2 services, data, and model artifacts installed. The WSL disk image and private run logs are excluded from Git. A fresh clone is sufficient for the public benchmark checks above.
+
+From the repository root in PowerShell, start the local dashboard and keep the terminal open.
 
 ```powershell
 python gomo.py
 ```
 
-Mở [dashboard V2](http://127.0.0.1:28888/) để xem W1, Batch M07/M08 và M17. [Trang chi tiết M11](http://127.0.0.1:28888/details) hiển thị số đo và dự báo đã xác minh. Lệnh mặc định không phát thêm dữ liệu. V1 vẫn là bản dự phòng.
-
-Mở tệp HTML bằng trình duyệt sau khi tải về. Trên GitHub, chọn ảnh để phóng to.
-
-## Kiến trúc nền và tài liệu V1 dự phòng
-
-[Nghiệm thu toàn hệ thống ngày 15/12/2026](tests/NGHIEM_THU_07.md) trên 799.020 khóa phút mô phỏng. Ba giờ M08 khớp M11 và cả 21 vị trí Kafka đã đọc hết dữ liệu.
-
-Dự án xử lý số đo giao thông Madrid trên Hadoop. Flume nạp lô Traffic vào HDFS, Sqoop nhập danh mục cảm biến từ MySQL, Hive làm sạch và ghép dữ liệu. Oozie điều phối các bước xác minh, phân tích bằng Hive/Pig trên Tez và công bố kết quả.
-
-| Phần | Mô-đun |
+| Local page | What to look for |
 | --- | --- |
-| Hạ tầng, dữ liệu nguồn và vùng Raw | [M00](M00/README.md), [M01](M01/README.md), [M02](M02/README.md), [M03](M03/README.md), [M04](M04/README.md) |
-| Làm sạch, điều phối và phân tích | [M05](M05/README.md), [M06](M06/README.md), [M07](M07/README.md), [M08](M08/README.md) |
-| Khôi phục số đo lịch sử bằng Graph WaveNet | [M09](M09/README.md) |
-| Dự báo lưu lượng và độ chiếm dụng bằng SparseGWN-STID | [M10](M10/README.md) |
-| Dashboard HDFS/Kafka, W1, dự báo và đối chiếu theo giờ với M08 | [M11](M11/README.md) |
-| Kafka KRaft, chính sách lưu và bảy nhóm nhận dữ liệu | [M12](M12/README.md) |
-| Phát số đo cảm biến, mô phỏng và phát lại CSV | [M13](M13/README.md) |
-| Làm sạch, thống kê phút W1 và tổng hợp 15 phút W2 | [M14](M14/README.md) |
-| Dự báo W3 toàn mạng và phát kết quả qua Kafka | [M15](M15/README.md) |
-| Lưu nguồn Kafka, phục vụ và lưu dự báo | [M16](M16/README.md) |
-| Giám sát Kafka, độ trễ, cảnh báo và phục hồi | [M17](M17/README.md) |
+| [Live dashboard](http://127.0.0.1:28888/) | Sensor 1001, minute windows, Kafka lag, and batch progress. The page refreshes every three seconds. |
+| [Verified results](http://127.0.0.1:28888/details) | Published readings, forecasts, and hourly comparisons. |
+| [Runtime status](http://127.0.0.1:28888/api/runtime) | The active job, processing stage, and published stream ID. |
 
-Xem [sơ đồ nền V1](mermaid-diagram2.png) và [phân rã V1](PHAN_RA_KIEN_TRUC_GO_MO_V1.md). Từ `v17-m10`, [M07](M07/README.md) tự gọi M10 sau khi công bố `_CLEAN_READY`, ghi nhận `forecast_id` và đường dẫn `_FORECAST_READY` rồi xét điều kiện chạy M09. Hai nhánh M09 và M10 có mục đích và đầu ra riêng.
+The default command opens the viewer without submitting a new replay. During a run, the live dashboard and verified results may show different stream IDs. See the [operations guide (Vietnamese)](V2_CA_NHAN.md) for replay instructions and disk requirements.
 
-[Sơ đồ V1 với Kafka và kiến trúc Lambda](pipeline-go-mo-lambda.png) · [Bản HTML](pipeline-go-mo-lambda.html)
+## Data and project history
 
-Sơ đồ mô tả thiết kế mở rộng M12–M17. M12 đã có broker KRaft, bốn topic dữ liệu, DLQ và cấu hình G01–G07. [M13](M13/README.md) phát vào Raw và cho phép M11 xem trước mẫu đã gửi. M16 đã có G01, G06 và G07. M14 xử lý G02–G04. M15 chạy G05. M17 theo dõi cả bảy nhóm và gửi số liệu giám sát cho M11.
+The [GO-MO dataset](https://huggingface.co/datasets/dmariaa70/GO-MO) provides Madrid traffic data and sensor metadata under CC BY 4.0. The benchmark uses simulated minute readings for the model's sensor IDs. See [data preparation](M01/README.md) and [forecasting artifacts](model_du_bao/) for details.
 
-## Chuẩn bị dữ liệu và chạy V1 dự phòng
-
-1. Tải `traffic_data_2022.csv`, `traffic_data_2023.csv`, `traffic_data_2024.csv` và `traffic_sensors.csv` từ [bộ dữ liệu GO-MO](https://huggingface.co/datasets/dmariaa70/GO-MO) vào thư mục `data/` ở gốc dự án. Notebook huấn luyện còn sử dụng `routes-graph.pkl`. Xem [M01](M01/README.md) để biết cấu trúc dữ liệu và cách tạo lại hồ sơ khả năng đo khi tệp Sensors có checksum khác.
-2. Chuẩn bị cụm GO-MO trên Ubuntu hoặc WSL2 theo [M00](M00/README.md). Thay đường dẫn ví dụ `/mnt/d/ML/BTLBigdata` bằng đường dẫn đến bản clone của bạn.
-3. Nạp dữ liệu theo [M02](M02/README.md) và [M03](M03/README.md), sau đó chạy workflow theo [M07](M07/README.md). Lệnh kiểm thử liên kết nằm trong [tests](tests/README.md).
-4. Dùng [M10](M10/README.md) để chạy dự báo từ manifest Clean và [M11](M11/README.md) để mở dashboard. Checkpoint M10 và notebook huấn luyện nằm trong [`model_du_bao/`](model_du_bao/). Gói M09 đi kèm checkpoint, scaler và manifest tại [`M09/runtime/go-mo-model/`](M09/runtime/go-mo-model/).
-
-Dữ liệu nguồn được dẫn về kho GO-MO theo giấy phép CC BY 4.0. Các nhật ký, tệp thực thi sinh trong lúc chạy, đầu ra cục bộ và tài liệu nộp bài nằm ngoài Git.
+V2 is the default for this project. The [V1 architecture](PHAN_RA_KIEN_TRUC_GO_MO_V1.md) and [legacy setup instructions](README.vi.md#chuẩn-bị-dữ-liệu-và-chạy-v1-dự-phòng) remain available for fallback. The separate [Graph WaveNet recovery workflow](M09/README.md) was outside the scope of this benchmark.

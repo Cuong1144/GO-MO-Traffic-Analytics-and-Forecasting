@@ -1,5 +1,7 @@
 # M10 · Dự báo giao thông GO-MO
 
+[Đánh giá M10 trên dữ liệu Madrid với 5 baseline, 12 mốc dự báo và phân tích lỗi](../benchmarks/m10/README.md)
+
 > V2 dùng G05 để dự báo khi đủ W3. Đường chạy M10 theo manifest Clean bên dưới phục vụ xử lý theo lô. [Xem phân rã V2](../PHAN_RA_KIEN_TRUC_GO_MO.md).
 
 M10 chạy một lượt dự báo sau khi M07 xác minh đầu ra M05. Mô hình SparseGWN-STID dùng 12 mốc Clean cách nhau 15 phút để dự báo lưu lượng xe và độ chiếm dụng từ +15 phút đến +3 giờ cho từng cảm biến. [Sơ đồ điểm nối](../pipeline-go-mo-forecast.html)

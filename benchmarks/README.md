@@ -1,5 +1,7 @@
 # GO-MO Lambda V2 · Benchmark hệ thống
 
+[Benchmark chất lượng dự báo M10](m10/README.md) đo sai số trên dữ liệu lịch sử, tách riêng khỏi phép đo hiệu năng hệ thống.
+
 [Kiến trúc](../PHAN_RA_KIEN_TRUC_GO_MO.md) · [Bảng số liệu CSV](runs.csv) · [Biểu đồ SVG](timings.svg) · [Mã tổng hợp](../tests/cleanlab/benchmark_v2.py)
 
 **V2 xử lý 799.020 bản ghi trong 10 phút 20 giây ở lượt trung vị**, tương đương **1.289 bản ghi/giây** trên máy thử. Cả 5 lượt có đủ bằng chứng đều kết thúc với 24 vị trí Kafka hết tồn đọng và 3/3 giờ đối chiếu khớp. Thời gian toàn lượt dao động từ 9 phút 38 giây đến 17 phút 43 giây.

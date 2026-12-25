@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-labelledby="architecture-v2-title architecture-v2-desc">
+<title id="architecture-v2-title">GO-MO · Lambda V2 architecture</title>
+<desc id="architecture-v2-desc">Kafka routes sensor data to archival and cleaning consumers. The forecast and batch paths share 15-minute windows and publish verified results through M11.</desc>
+<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L9 5L0 10Z" fill="#365672"/></marker></defs>
+<style>text{font-family:"Segoe UI",Arial,sans-serif;fill:#132e48}.tag{font-size:16px;letter-spacing:1.2px;font-weight:700}.name{font-size:24px;font-weight:700}.body{font-size:19px;fill:#40586c}.metric{font-size:31px;font-weight:700}.link{fill:none;stroke:#365672;stroke-width:2.4;marker-end:url(#arrow)}</style>
+<rect width="1600" height="900" fill="#f4f7fa"/>
+<path d="M56 136H1544M56 764H1544" fill="none" stroke="#c3d1dc" stroke-width="2"/>
+<text x="56" y="44" class="tag" style="fill:#006e69" >GO-MO  /  MADRID TRAFFIC</text>
+<text x="56" y="104" class="h1" font-size="48" font-weight="700">Lambda V2 architecture</text>
+<text x="824" y="66" class="metric" >4,439</text>
+<text x="824" y="101" class="body" >sensors</text>
+<text x="1032" y="66" class="metric" >180 min</text>
+<text x="1032" y="101" class="body" >accelerated replay</text>
+<text x="1312" y="66" class="metric" >799,020</text>
+<text x="1312" y="101" class="body" >input records</text>
+<path class="link" d="M180 384V324"/>
+<path class="link" d="M304 456H348"/>
+<path class="link" d="M476 384V256Q476 248 484 248H644"/>
+<path class="link" d="M600 456H644"/>
+<path class="link" d="M896 248H940"/>
+<path class="link" d="M896 456H940"/>
+<path class="link" d="M772 528V656Q772 664 780 664H940"/>
+<path class="link" d="M1192 456H1236"/>
+<path class="link" d="M1364 384V360Q1364 352 1356 352H1224Q1216 352 1216 344V324"/>
+<path class="link" d="M1488 664H1536Q1544 664 1544 656V256Q1544 248 1536 248H1492"/>
+<g class="node"><rect x="56" y="176" width="248" height="144" rx="12" fill="#fff" stroke="#b4c9dc" stroke-width="2"/>
+<text x="76" y="207" class="tag" style="fill:#31597d" >G01   /   RAW</text>
+<text x="76" y="242" class="name" >Raw archive</text>
+<text x="76" y="275" class="body" >SQLite journal</text>
+<text x="76" y="300" class="body" >HDFS · 88 raw files</text>
+</g>
+<g class="node"><rect x="56" y="384" width="248" height="144" rx="12" fill="#122f4a" stroke="#122f4a" stroke-width="2"/>
+<text x="76" y="415" class="tag" style="fill:#8aedd6" >M13   /   M12</text>
+<text x="76" y="450" class="name" style="fill:#ffffff" >Kafka · Raw</text>
+<text x="76" y="483" class="body" style="fill:#d9e8f3" >Simulated readings</text>
+<text x="76" y="508" class="body" style="fill:#d9e8f3" >3 partitions</text>
+</g>
+<g class="node"><rect x="352" y="384" width="248" height="144" rx="12" fill="#fff" stroke="#b4c9dc" stroke-width="2"/>
+<text x="372" y="415" class="tag" style="fill:#31597d" >G02   /   CLEAN</text>
+<text x="372" y="450" class="name" >Data cleaning</text>
+<text x="372" y="483" class="body" >Validate readings</text>
+<text x="372" y="508" class="body" >Write to Kafka Clean</text>
+</g>
+<g class="node"><rect x="648" y="176" width="248" height="144" rx="12" fill="#fff" stroke="#b4c9dc" stroke-width="2"/>
+<text x="668" y="207" class="tag" style="fill:#31597d" >G03   /   W1</text>
+<text x="668" y="242" class="name" >Minute statistics</text>
+<text x="668" y="275" class="body" >5–60 min windows</text>
+<text x="668" y="300" class="body" >SQLite · 180 updates</text>
+</g>
+<g class="node"><rect x="648" y="384" width="248" height="144" rx="12" fill="#fff0e5" stroke="#db895a" stroke-width="2"/>
+<text x="668" y="415" class="tag" style="fill:#984117" >G04   /   W2</text>
+<text x="668" y="450" class="name" >15-minute bins</text>
+<text x="668" y="483" class="body" >12 consecutive bins</text>
+<text x="668" y="508" class="body" >Write to Kafka W2</text>
+</g>
+<g class="node"><rect x="944" y="384" width="248" height="144" rx="12" fill="#e3f4ef" stroke="#69afa4" stroke-width="2"/>
+<text x="964" y="415" class="tag" style="fill:#00655c" >G05   /   W3</text>
+<text x="964" y="450" class="name" >Traffic forecast</text>
+<text x="964" y="483" class="body" >12 frames × 15 min</text>
+<text x="964" y="508" class="body" >SparseGWN-STID</text>
+</g>
+<g class="node"><rect x="1240" y="384" width="248" height="144" rx="12" fill="#e3f4ef" stroke="#69afa4" stroke-width="2"/>
+<text x="1260" y="415" class="tag" style="fill:#00655c" >G06   /   G07</text>
+<text x="1260" y="450" class="name" >Kafka · Forecast</text>
+<text x="1260" y="483" class="body" >G06 serves forecasts</text>
+<text x="1260" y="508" class="body" >G07 archives in HDFS</text>
+</g>
+<g class="node"><rect x="944" y="592" width="544" height="144" rx="12" fill="#fff0e5" stroke="#db895a" stroke-width="2"/>
+<text x="964" y="623" class="tag" style="fill:#984117" >G08   /   BATCH     •     M07   /   M08</text>
+<text x="964" y="658" class="name" >Hourly batch processing</text>
+<text x="964" y="691" class="body" >W2 + sensor catalog → HDFS ORC → Hive SQL</text>
+<text x="964" y="716" class="body" >M07 schedules jobs · M08 verifies results</text>
+</g>
+<g class="node"><rect x="944" y="176" width="544" height="144" rx="12" fill="#122f4a" stroke="#122f4a" stroke-width="2"/>
+<text x="964" y="207" class="tag" style="fill:#8aedd6" >M11   /   SERVING</text>
+<text x="964" y="242" class="name" style="fill:#ffffff" >API and dashboard</text>
+<text x="964" y="275" class="body" style="fill:#d9e8f3" >Compare minute and hourly totals, view forecasts</text>
+<text x="964" y="300" class="body" style="fill:#d9e8f3" >Publish verified results to MySQL</text>
+</g>
+<text x="56" y="608" class="tag" style="fill:#984117" >W2    /    SHARED INPUT</text>
+<text x="56" y="651" class="name" >One 15-minute stream, two consumers</text>
+<text x="56" y="688" class="body" >G05 builds the forecast history. G08 prepares the same windows</text>
+<text x="56" y="716" class="body" >for batch jobs, which can start before the forecast is ready.</text>
+<text x="56" y="812" class="tag" style="fill:#006e69" >M17    /    KAFKA MONITORING</text>
+<text x="56" y="852" class="name" >8 groups × 3 partitions = 24 offsets</text>
+<text x="648" y="812" class="tag" style="fill:#006e69" >VERIFIED RUN    /    e2e4355</text>
+<text x="648" y="852" class="name" >53,268 forecasts · 3/3 hours matched · zero final lag</text>
+<text x="1544" y="812" class="tag" style="fill:#006e69" text-anchor="end">V2    /    WSL2</text>
+<text x="1544" y="852" class="name" text-anchor="end">127.0.0.1:28888</text>
+</svg>
