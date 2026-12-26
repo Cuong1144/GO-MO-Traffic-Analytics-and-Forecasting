@@ -1,5 +1,7 @@
 # M04 · Vùng dữ liệu thô GO-MO
 
+[raw_storage.py](raw_storage.py) quản lý phân vùng Traffic từ [Flume](../M02/README.md) và snapshot Sensors từ [Sqoop](../M03/README.md). [Hive](schema.hql) đọc dữ liệu tại chỗ để M05 làm sạch.
+
 ## Bố cục HDFS
 
 ```text
@@ -33,32 +35,4 @@ wsl -d GO-MO -u gomo -- bash M04/run.sh register
 wsl -d GO-MO -u gomo -- bash M04/run.sh inventory
 ```
 
-`init` tạo các thư mục HDFS và hai bảng. `register` đăng ký các phân vùng có tệp đã hoàn tất theo đường dẫn hợp lệ. `inventory` đọc metadata HDFS. Nếu M02 nạp lại hai giờ thử nghiệm bằng Flume, đối chiếu nội dung và xử lý tệp thử trước khi công bố lô để tránh đếm trùng.
-
-```sql
-SELECT t.sensor_id, t.entry_date, t.is_interpolated, s.name
-FROM gomo_raw.traffic t
-JOIN gomo_raw.sensors s
-  ON t.sensor_id = s.id AND s.snapshot_id = 'go_mo_source_m04'
-WHERE t.`year` = '2022' AND t.`month` = '01'
-  AND t.`day` = '01' AND t.`hour` = '00'
-LIMIT 10;
-```
-
-## Phép thử với dữ liệu thật
-
-`pilot` lấy đầy đủ bản ghi trong hai giờ `00` và `01` ngày 01/01/2022 từ Traffic 2022, cùng toàn bộ `traffic_sensors.csv`. Đây là dữ liệu kiểm chứng được nạp trực tiếp từ CSV. Đường nạp Flume và Sqoop ở quy mô dự án thuộc M02–M03. Khi chạy lại, tệp đã có được so sánh theo nội dung. Hive kiểm tra số dòng từng giờ, giờ ghi nhận so với đường dẫn, cờ `010`, số ID Sensors duy nhất, tên chứa dấu phẩy và số dòng khớp khóa.
-
-```powershell
-wsl -d GO-MO -u gomo -- bash M04/run.sh pilot
-```
-
-Lệnh trên đọc hết tệp Traffic 2022. Để giảm thời gian đọc qua ổ đĩa gắn vào WSL, có thể lọc đủ hai giờ bằng ripgrep trên Windows rồi truyền tệp không tiêu đề qua tham số `--traffic-extract`.
-
-| Phân vùng | Số tệp | Byte | Số dòng Hive |
-|---|---:|---:|---:|
-| Traffic 2022-01-01 00 | 1 | 665.625 | 17.672 |
-| Traffic 2022-01-01 01 | 1 | 674.351 | 17.672 |
-| Sensors `go_mo_source_m04` | 1 | 903.147 | 5.258 |
-
-Khớp khóa đủ 35.344 dòng Traffic. Không có dòng nào nằm sai giờ. Hive giữ 131 cờ `010` và đọc đúng 313 tên có dấu phẩy. `EXPLAIN DEPENDENCY` của truy vấn lọc giờ `00` liệt kê đúng một phân vùng đầu vào. [Nhật ký kết quả](pilot-result.log).
+Đối chiếu số dòng theo giờ và `snapshot_id` trước khi giao cho [M05](../M05/README.md).

@@ -1,22 +1,11 @@
 # M01.8 · Quy tắc chất lượng và chia tập theo thời gian
 
-Giữ các giá trị và cờ nguyên bản để truy vết. Các quy tắc dưới đây xác định mẫu quan sát hợp lệ, danh mục khả năng đo và phạm vi xét khôi phục cho M09. [Định nghĩa cờ GO-MO](https://huggingface.co/datasets/dmariaa70/GO-MO/blob/main/README.md#interpolation-flag-is_interpolated).
+[M01](README.md) giữ nguyên giá trị và cờ nguồn để truy vết. [M09](../M09/README.md) chỉ dùng quan sát đạt đủ điều kiện dưới đây. [Định nghĩa cờ GO-MO](https://huggingface.co/datasets/dmariaa70/GO-MO/blob/main/README.md#interpolation-flag-is_interpolated).
 
-## Cờ chất lượng và nội suy
+## Kiểm tra từng chỉ số
 
-| Điều kiện | Phân loại ở M01 và cách dùng ở M09 |
-|---|---|
-| `read_error=N` | Qua kiểm tra chất lượng nguồn. Kiểm tra tiếp giá trị, bit chỉ số, thời gian và khả năng đo. |
-| `read_error=E` | Chất lượng thấp. Loại khỏi quan sát gốc, lưu lý do `source_low_quality`. |
-| `read_error=S` | Nguồn báo có mẫu lỗi bị loại khỏi tổng hợp. Loại khỏi quan sát gốc, lưu `source_error`. |
-| `read_error` trống | Chất lượng chưa rõ. Loại khỏi quan sát gốc, lưu `source_quality_unknown`. |
-| `read_error` khác `N/E/S` | Cờ ngoài đặc tả, loại khỏi quan sát gốc và lưu `invalid_read_error`. |
-| `is_interpolated=0` hoặc `000` | Cả ba bit bằng 0. Các chỉ số tiếp tục qua kiểm tra riêng. |
-| Vị trí thứ nhất của `is_interpolated` | Bit bên trái ứng với `traffic_intensity`. Ví dụ `100` chỉ che lưu lượng. |
-| Vị trí thứ hai của `is_interpolated` | Bit ở giữa ứng với `sensor_occupancy`. Ví dụ `010` chỉ che độ chiếm dụng. |
-| Vị trí thứ ba của `is_interpolated` | Bit bên phải ứng với `avg_speed`. Ví dụ `001` chỉ che tốc độ. |
-| Bit của chỉ số bằng 1 | Giữ giá trị nguồn và lý do `gomo_interpolated`. Loại khỏi quan sát gốc, nhãn và đầu vào của thử nghiệm khôi phục đầu tiên. |
-| Cờ nội suy trống hoặc sai định dạng | Mã hợp lệ gồm `0` hoặc đúng ba ký tự `0/1`. Mã khác làm cả ba chỉ số thiếu xác nhận nguồn gốc, lưu `invalid_interpolation_flag`. |
+1. Chỉ nhận `read_error=N`. Ghi `source_low_quality` cho `E`, `source_error` cho `S`, `source_quality_unknown` khi trống và `invalid_read_error` cho mã khác.
+2. Đọc `is_interpolated` theo ba bit từ trái sang phải ứng với lưu lượng, độ chiếm dụng và tốc độ. `0` tương đương `000`. Bit 1 loại riêng chỉ số đó khỏi đầu vào và nhãn gốc với lý do `gomo_interpolated`.
 
 ## Giá trị, khả năng đo và khoảng trống
 
@@ -31,8 +20,6 @@ Giữ các giá trị và cờ nguyên bản để truy vết. Các quy tắc d�
 | Khả năng đo chưa rõ | `unknown` khi thiếu cả metadata hiệu lực và bằng chứng của tháng. Số 0 được thống kê riêng. Giữ `observed_mask=0`, mẫu số kỳ vọng để trống và loại khỏi tập ứng viên tự động điền. |
 | Ngoài khả năng đo | `unsupported` chỉ khi metadata hiệu lực xác nhận cho cặp cảm biến–chỉ số. Số mốc kỳ vọng bằng 0, xuất NULL cho giá trị phân tích và loại khỏi khôi phục. Dừng tạo danh mục nếu metadata này mâu thuẫn với số đo gốc đủ điều kiện. |
 | Trùng khóa `(sensor_id, entry_date)` | Giữ mọi dòng trong thống kê raw. Loại cả mốc khỏi quan sát gốc, kể cả khi hai dòng giống nhau. |
-
-Lý do ở bảng này là hợp đồng phân loại cho M09. Hồ sơ M01 tổng hợp theo tháng, đếm riêng mốc không có dòng và mốc có dòng nhưng thiếu quan sát gốc hợp lệ. Trạng thái `supported` từ quan sát có phạm vi trong tháng. Cửa sổ kỳ vọng suy ra từ mốc hợp lệ đầu tiên tới mốc hợp lệ cuối cùng của cặp cảm biến–chỉ số. Khoảng trống trong cửa sổ là tín hiệu cần kiểm tra cùng lịch hoạt động khi có. [Tài liệu CSV lịch sử của Madrid, trang 4–5](https://datos.madrid.es/ru/dataset/208627-0-transporte-ptomedida-historico/resource/208627-81-transporte-ptomedida-historico/download/208627-81-transporte-ptomedida-historico.pdf#page=4).
 
 ## Giờ đổi mùa tại Madrid
 

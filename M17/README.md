@@ -2,6 +2,8 @@
 
 > V2 giám sát G01–G08, tương ứng 24 vị trí Kafka. Xem [phân rã V2](../PHAN_RA_KIEN_TRUC_GO_MO.md). Các lệnh chạy trên GO-MO bên dưới thuộc bản nền V1.
 
+[monitor.py](monitor.py) lấy mẫu tiến độ từng nhóm. [state.py](state.py) quản lý trạng thái khôi phục. Khi lag tăng, xác định nhóm và phân vùng bị chậm trước khi khởi động lại.
+
 ## Theo dõi trên GO-MO
 
 Chạy từ gốc dự án trong PowerShell. M17 lấy mẫu mỗi 10 giây. M11 có thể đang chạy sẵn, đọc tệp mới ở lần làm mới tiếp theo.
@@ -15,17 +17,7 @@ Mở [dashboard](http://127.0.0.1:8767/) hoặc [API](http://127.0.0.1:8767/api/
 
 Dùng `bash M17/run.sh watch --once` trong WSL để in một mẫu JSON. Có thể đổi chu kỳ bằng `--interval 15`. Các tệp mặc định nằm dưới `/var/lib/gomo` theo cấu hình trong [M14](../M14/README.md), [M15](../M15/README.md) và [M16](../M16/README.md).
 
-| Nhóm | SQLite |
-|---|---|
-| G01 | `m16/raw.sqlite` |
-| G02 | `m14/clean.sqlite` |
-| G03, G05, G06 | `m16/dashboard.sqlite` |
-| G04 | `m14/aggregation.sqlite` |
-| G07 | `m16/archive.sqlite` |
-
-Nếu dùng đường dẫn riêng, lặp `--db` cho từng tệp khác nhau để thay danh sách trên. M17 chỉ mở SQLite ở chế độ đọc. `unavailable` liệt kê tệp chưa có, chưa nâng cấp hoặc chưa thể đọc. Chạy worker với mã mới để khởi tạo bảng M17. Tệp chưa có số đo không tương đương độ trễ bằng 0.
-
-## Đọc chỉ số
+## Đọc chỉ số V1
 
 - `partitions` gồm 7 nhóm × 3 partition. `begin` và `end` là hai biên Kafka. `committed` là offset kế tiếp nhóm đã xác nhận. `local_next` là vị trí bền vững ghi nhận từ khi bật M17. `lag` là số offset còn đọc được từ vị trí nhóm tới biên cuối. Với topic có khoảng trống offset, số này là ước lượng.
 - `event_age_ms` đo tuổi số đo gần nhất. `ingest_latency_ms` tính từ lúc M13 phát bản có `ingested_at` đến khi worker tiếp nhận. `error_rate` là tỷ lệ bản bị cách ly trong số bản đã xử lý từ khi bật M17, tính một lần theo offset. `late` thuộc tập lỗi này. Lỗi làm dừng worker nằm riêng ở `faults`. Bản đo thiếu từng chỉ số được phản ánh qua độ phủ.
@@ -55,18 +47,4 @@ bash M17/run.sh correct --db /var/lib/gomo/m14/aggregation.sqlite \
 
 Tệp thay thế là JSON chứa `stream_id`, `event_time` có múi giờ đúng nhãn đầu cửa sổ và nội dung đã đối chiếu. Lần đầu dùng `original` từ lệnh `late`, các lần sau dùng mã SHA-256 phiên bản vừa tạo. Ghi lại cùng yêu cầu trả về cùng mã. Một phiên bản chỉ có một bản kế tiếp. Nhật ký hiệu chỉnh lưu riêng trong SQLite để kiểm toán, không tự sửa tổng M11, gửi lại Kafka hoặc ghi đè bản HDFS. Cần quản lý dung lượng nhật ký khi chạy lâu.
 
-## Nghiệm thu
-
-[Kiểm thử cụm](../tests/check_m17.py) dùng topic, nhóm, DB và đường dẫn HDFS/Hive riêng. Phép thử chủ động ngắt G02 sau ghi SQLite trước commit, khởi động lại, thêm một số đo muộn rồi cho G01/G07 đọc bù. Dùng ba ID mô phỏng và ngưỡng W3 0,0001 để thử vận chuyển, không dùng đánh giá chất lượng dự báo. Ngưỡng cảnh báo thời gian được hạ riêng ở lần lấy mẫu đầu để kích hoạt nhanh.
-
-- [Khi ngắt G02](../tests/runtime/m17/m17_cd80c90b6d63/interrupted.json) có 540 offset chưa xác nhận. Sau phục hồi có đúng 540 bản Clean trước khi bổ sung bản muộn.
-- [Khi phục vụ M11](../tests/runtime/m17/m17_cd80c90b6d63/serving.json) G06 đã công bố 53.268 dòng trong lúc hai nhánh lưu chưa chạy.
-- [Khi hoàn tất](../tests/runtime/m17/m17_cd80c90b6d63/final.json) cả 21 vị trí có lag bằng 0. G01 lưu 541 sự kiện. G03 và G04 đều ghi nhận bản đến muộn. Các nhóm chạy tuần tự nên thời gian gồm cả lúc chờ khởi động worker.
-- [Kiểm thử hồi quy](../tests/runtime/m17/unit.log) bao gồm thử lại HDFS, chặn khoảng mất dữ liệu, cảnh báo, phiên bản hiệu chỉnh và API M11.
-
-~~~bash
-source M00/env.sh
-export PYTHONPATH=.:/var/lib/gomo/m10-test-deps/py310-arrow-25.0.0:/var/lib/gomo/m10-test-deps/py310-tzdata-2026.6:/opt/gomo/kafka-python/lib/python3.10/site-packages
-/opt/gomo/recovery/current/bin/python -B -m unittest tests.test_m17
-/opt/gomo/recovery/current/bin/python -B -m tests.check_m17
-~~~
+[Thử gián đoạn trên V1](../tests/check_m17.py) · [Kiểm tra offset V2](../lambda2/p8/e2e/acceptance.py)

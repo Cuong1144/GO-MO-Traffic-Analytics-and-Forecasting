@@ -33,34 +33,4 @@ Từ PowerShell tại thư mục gốc. Các phân vùng Raw phải được n�
 wsl -d GO-MO -u gomo -- bash M05/run.sh --date 2022-01-01 --hours 00 01 02 03 --snapshot sqoop_daa556f2647ede7977bd2b0c
 ```
 
-Chạy lại bằng cùng tham số ghi đè các phân vùng giờ đã chọn ở cả hai bảng. Các giờ khác giữ kết quả hiện có. Trình chạy khóa theo ngày trên máy GO-MO. Nếu công bố một đợt bị gián đoạn, chạy lại cùng tham số để hoàn thành cả hai bảng.
-
-```sql
-SELECT `hour`, raw_rows, clean_rows, matched_rows, unmatched_rows
-FROM gomo_clean.traffic_quality
-WHERE `year`='2022' AND `month`='01' AND `day`='01'
-ORDER BY `hour`;
-```
-
-Pig đọc trực tiếp các phân vùng HDFS bằng `OrcStorage`. Các khóa phân vùng nằm trên đường dẫn, còn `entry_date` nằm trong tệp ORC. [Tài liệu OrcStorage của Apache Pig](https://pig.apache.org/docs/latest/func.html#orcstorage).
-
-```powershell
-wsl -d GO-MO -u gomo -- bash -lc 'source M00/env.sh; pig -x tez -param input=/gomo/clean/traffic_enriched/year=2022/month=01/day=01/hour=0[0-3] M05/check_pig.pig'
-wsl -d GO-MO -u gomo -- bash -lc 'source M00/env.sh; python3 -B M05/test_m05.py'
-```
-
-Bài kiểm thử thứ hai tạo dữ liệu lỗi cô lập dưới `/gomo/m05_checks`. Nó kiểm tra khóa sai, dòng trùng, giá trị thiếu và sai miền, ID 0, cờ `010`, tên chứa dấu phẩy, khóa không khớp, phân vùng không còn dòng hợp lệ và chạy lại một giờ bằng shuffle join. Sau đó nó xác nhận Verify Clean từ chối sai mã lượt ghi, thiếu phân vùng và tệp ORC hỏng.
-
-## Kết quả trên dữ liệu đã nạp
-
-| Giờ ngày 01/01/2022 | Raw | Clean | Khớp Sensors | Không khớp |
-|---|---:|---:|---:|---:|
-| 00 | 17.672 | 17.672 | 17.672 | 0 |
-| 01 | 17.672 | 17.672 | 17.672 | 0 |
-| 02 | 17.672 | 17.672 | 17.672 | 0 |
-| 03 | 17.672 | 17.672 | 17.672 | 0 |
-| **Tổng** | **70.688** | **70.688** | **70.688** | **0** |
-
-Hive dùng MapJoin trên Tez với snapshot Sqoop gồm 5.258 ID duy nhất. Bốn tệp dữ liệu và bốn tệp thống kê đều có codec Snappy trong metadata ORC. Pig dùng `OrcStorage` trên Tez và đọc đủ 70.688 dòng. Kết quả này bao phủ bốn giờ Traffic đã được nạp vào HDFS. [Nhật ký Hive và ORC](production-result.log) · [Số dòng từ Pig](pig-result.log).
-
-Trên dữ liệu lỗi, hai kiểu nối cho cùng kết quả ở giờ 00. Từ 10 dòng raw, Hive loại 5 dòng sai khóa, bỏ 2 dòng trùng và ghi 3 dòng sạch, trong đó 1 dòng thiếu cảm biến. Chạy lại giờ 00 bằng shuffle giữ nguyên thống kê MapJoin của giờ 01. [Nhật ký bài thử](test-result.log).
+Xem [quy tắc SQL](clean.hql), [điều phối](clean.py) và [ca kiểm thử](test_m05.py). M07 chỉ ghi `_CLEAN_READY` khi xác minh thành công.

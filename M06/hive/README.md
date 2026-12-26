@@ -26,32 +26,4 @@ wsl -d GO-MO -u gomo -- bash M06/hive/run.sh --date 2022-01-01
 wsl -d GO-MO -u gomo -- bash -lc 'source M00/env.sh; PYTHONPATH=. python3 -B M06/hive/test_analytics.py'
 ```
 
-Trình chạy kiểm tra hai bảng M05 đã công bố cùng các giờ đầu vào. Chạy lại cùng ngày tính lại cả năm bảng và ghi đè phân vùng ngày đó. Nếu quá trình bị gián đoạn, chạy lại cùng ngày để hoàn tất kết quả. Sau khi ghi, chương trình đọc lại bằng Hive, đối chiếu tổng theo giờ, theo ngày và theo vị trí, kiểm tra hạng và đọc metadata ORC của từng thư mục kết quả.
-
-```sql
-SELECT clock_hour, peak_rank, complete_panel_sensors, panel_passages
-FROM gomo_hive.peak_hours
-WHERE `year`='2022' AND `month`='01' AND `day`='01'
-ORDER BY peak_rank, clock_hour;
-
-SELECT location_rank, sensor_id, name, estimated_passages, mean_rate_veh_per_hour
-FROM gomo_hive.top_locations
-WHERE `year`='2022' AND `month`='01' AND `day`='01'
-ORDER BY location_rank, sensor_id;
-```
-
-## Kết quả trên dữ liệu đã nạp
-
-Ngày 01/01/2022 có bốn giờ đã công bố trong HDFS Clean, với 70.688 mẫu dùng được từ 4.418 cảm biến. Cả 4.418 cảm biến có đủ mẫu cho cả bốn giờ.
-
-| Giờ Madrid | Lượt xe ước tính qua điểm đo | Hạng cao điểm |
-|---|---:|---:|
-| 00 | 538.323,25 | 4 |
-| 01 | 1.535.548,75 | 1 |
-| 02 | 1.181.738,50 | 2 |
-| 03 | 662.249,50 | 3 |
-| **Tổng bốn giờ** | **3.917.860,00** | |
-
-Cảm biến `6647` (PM10212) đứng đầu trong cửa sổ, với 11.828,50 lượt ước tính và lưu lượng trung bình 2.957,125 xe/giờ. Tổng theo giờ, tổng cửa sổ, hạng cao điểm và mười vị trí đứng đầu khớp phép tính độc lập từ CSV nguồn. Đọc lại bằng Hive xác nhận đủ năm bảng, với số dòng lần lượt là 4, 1, 4, 4.418 và 10. Metadata của cả năm tệp ORC xác nhận nén Snappy. [Nhật ký chạy thật](production-result.log).
-
-Bài thử cô lập xác nhận cách quy đổi khoảng 15 phút, loại mẫu thiếu và cờ `S`, giữ và đếm mẫu nội suy, xử lý độ phủ không đồng đều, giữ đồng hạng và chọn thông tin vị trí mới nhất. Trong bài thử, một cảm biến có số đo cao nhưng thiếu mẫu làm tăng tổng giờ của mạng, đồng thời được loại khỏi nhóm dùng để so sánh giờ cao điểm và bảng xếp hạng vị trí. [Nhật ký kiểm thử](test-result.log).
+[SQL tính toán](analytics.hql) · [Độ phủ](coverage.hql) · [Đối chiếu](verify.hql) · [Kiểm thử](test_analytics.py)

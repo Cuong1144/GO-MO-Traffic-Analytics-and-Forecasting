@@ -34,10 +34,4 @@ Trình chạy lấy danh sách giờ và số dòng từ hai bảng M05, biên d
 wsl -d GO-MO -u gomo -- bash -lc 'source M00/env.sh; hdfs dfs -ls /gomo/results/pig/year=2022/month=01/day=01/run_id=m06b_20220101'
 ```
 
-Kết quả Hive M06.A có thể truy vấn qua cơ sở dữ liệu `gomo_hive` và nằm dưới `/gomo/results/hive`. [Hướng dẫn M06.A](../hive/README.md).
-
-## Kết quả trên dữ liệu đã nạp
-
-Lượt `m06b_20220101` đọc đủ 70.688 mẫu của bốn giờ 00–03 ngày 01/01/2022. Kết quả gồm 4.418 nhóm cảm biến, 70.688 dòng biến động, 57 dòng biến động mạnh và 70.688 dòng phân loại giao thông. Trong đó có 65.327 mẫu `LOW`, 2.541 mẫu `MODERATE` và 2.820 mẫu `HIGH`.
-
-Có 5.974 mẫu đủ điều kiện để xét dấu hiệu ùn tắc. Một mẫu đạt cả hai ngưỡng, nên không hình thành giai đoạn có ít nhất hai mẫu liên tiếp trong cửa sổ đã phân tích. Phép tính độc lập từ CSV nguồn khớp các số đếm. Bài thử ORC riêng tạo đúng một giai đoạn dài 45 phút qua ranh giới giờ. Hai tín hiệu rời nhau sau khoảng thiếu không tạo thành giai đoạn. [Nhật ký chạy thật](production-result.log) · [Nhật ký kiểm thử](test-result.log).
+[Pig Latin](analytics.pig) · [Quy tắc theo cảm biến](src/gomo/pig/AnalyzeSensor.java) · [Kiểm thử](test_analytics.py)

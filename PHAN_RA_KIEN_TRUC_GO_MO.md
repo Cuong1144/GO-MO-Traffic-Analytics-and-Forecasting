@@ -1,24 +1,13 @@
 # GO-MO · Phân rã kiến trúc Lambda V2
 
-[Bản HTML](pipeline-go-mo-lambda-2.html) · [PNG 3200 × 1800](pipeline-go-mo-lambda-2.png) · [Vận hành](V2_CA_NHAN.md) · [Phân rã V1 dự phòng](PHAN_RA_KIEN_TRUC_GO_MO_V1.md)
+[Bản HTML](pipeline-go-mo-lambda-2.html) · [PNG 3200 × 1800](docs/images/architecture-v2-detailed.png) · [Vận hành](V2_CA_NHAN.md) · [Phân rã V1 dự phòng](PHAN_RA_KIEN_TRUC_GO_MO_V1.md)
 
-**V2 là bản chính của dự án cá nhân.** Hệ thống xử lý số đo theo phút để hiển thị sớm, dùng cùng các khoảng 15 phút cho dự báo và Batch, rồi đối chiếu hai cách tính theo giờ. Máy chạy V2 là `GO-MO-R1-LAB` trên ổ D. V1 giữ ở trạng thái tắt. P0 đã được gỡ.
+V2 dùng chung dữ liệu 15 phút cho dự báo và xử lý lô. Hai nhánh chạy độc lập, vì vậy thời gian suy luận không làm chậm lịch tính theo giờ.
 
-![Luồng Kafka Raw sang lưu trữ và làm sạch, W1 sang thống kê, W2 sang dự báo và Batch, cuối cùng đối chiếu ở M11](pipeline-go-mo-lambda-2.png)
-
-## 1. Đọc sơ đồ qua một cảm biến
-
-Trong lượt `e2e4355`, cảm biến **1001** có lưu lượng **722 xe/giờ** ở 11:14 ngày 10/01/2022 theo giờ Madrid. Đây là số đo mô phỏng ở phút thứ 75. Có thể xem lại trên biểu đồ W1 khi lượt này đang được công bố.
-
-1. M13 phát số đo lên Raw. G01 giữ bản gốc để kiểm toán. G02 đọc độc lập, kiểm tra số đo và phát bản sạch.
-2. G03 cập nhật W1 ngay khi chốt phút. G04 dùng cùng đầu vào sạch và gộp 15 phút từ 11:00 đến hết 11:14 thành một khoảng W2.
-3. G05 ghép lịch sử W2 của **toàn mạng**. Một số đo riêng lẻ của cảm biến 1001 chưa đủ để dự báo. G08 nhận cùng W2 để chuẩn bị Batch.
-4. M07 kiểm tra dữ liệu G08 đã sẵn sàng rồi điều phối xử lý. M08 xác minh tổng hợp. M11 so sánh kết quả theo giờ với thống kê phút, đồng thời phục vụ dự báo.
-
-Hai đại lượng **53.268** trong lượt này có ý nghĩa khác nhau. Đầu vào W2 có 4.439 cảm biến × 12 khoảng lịch sử. Đầu ra mô hình có 4.439 cảm biến × 12 mốc tương lai.
+![Luồng Kafka Raw sang lưu trữ và làm sạch, W1 sang thống kê, W2 sang dự báo và Batch, cuối cùng đối chiếu ở M11](docs/images/architecture-v2-detailed.png)
 
 <a id="consumer-groups"></a>
-## 2. Định tuyến Kafka
+## Định tuyến Kafka
 
 [Mã định tuyến](lambda2/p8/e2e/live.py#L16) đặt tên topic theo `gomo.<mã_lượt>.<hậu_tố>`. Mỗi topic dữ liệu có 3 phân vùng. G01–G08 là nhóm đọc, M00–M17 là mô-đun nghiệp vụ. M17 theo dõi **8 × 3 = 24** vị trí của nhóm đọc, dù bốn topic chỉ có 12 phân vùng dữ liệu. Không cộng lag của các nhóm để suy ra số bản ghi nguồn duy nhất.
 
@@ -34,7 +23,8 @@ Hai đại lượng **53.268** trong lượt này có ý nghĩa khác nhau. Đ�
 | G08 | `w2` | Ghi nhận đủ khung, offset và phiên bản danh mục. Tạo `g08-ready` cho M07. | [Bàn giao](lambda2/p8/e2e/bus.py#L88) · [Kiểm tra](lambda2/p8/e2e/timer.py#L32) |
 
 <a id="windows"></a>
-## 3. Các cửa sổ và điều kiện kích hoạt
+
+## Cửa sổ dữ liệu
 
 | Cửa sổ | Phạm vi | Khi nào tạo kết quả | Lượt 180 phút |
 |---|---|---|---|
@@ -46,9 +36,7 @@ Hai đại lượng **53.268** trong lượt này có ý nghĩa khác nhau. Đ�
 
 **Điểm công bố.** M07 không lấy dự báo làm điều kiện kích hoạt. Ngược lại, bước [công bố chung](lambda2/p8/e2e/dashboard.py#L150) kiểm tra kết quả Batch và dự báo, đối chiếu G06/G07, nạp MySQL và kiểm tra dữ liệu M11. Vì thế, nhánh Batch có thể xử lý độc lập trong khi trang chi tiết vẫn giữ bản đã xác minh trước đó.
 
-## 4. Phân rã M00–M17
-
-Bảng này ánh xạ chức năng của các mô-đun nền sang đường chạy V2. Một mô-đun có thể cung cấp hàm dùng chung mà không cần khởi động dịch vụ V1 cùng tên.
+## Từ mô-đun đến mã chạy V2
 
 | Mô-đun | Vai trò trong V2 | Điểm kiểm tra |
 |---|---|---|
@@ -65,17 +53,9 @@ Bảng này ánh xạ chức năng của các mô-đun nền sang đường ch�
 | M16 | Lưu Raw và tách phục vụ dự báo khỏi lưu trữ. | G01, G06 và G07 có trách nhiệm riêng. G08 là phần bổ sung của V2. |
 | M17 | Đo offset, lag, độ tuổi và tình trạng lịch M07. | [Kiểm tra độc lập](lambda2/p8/e2e/acceptance.py#L10) và [kiểm tra mẫu khi Batch chạy](tests/cleanlab/audit.py#L49). |
 
-## 5. Hai cách đọc dữ liệu
-
-| Địa chỉ trên máy chạy V2 | Dữ liệu hiển thị |
-|---|---|
-| [Dashboard trực tiếp](http://127.0.0.1:28888/) | [Ảnh chụp trạng thái](lambda2/p8/resident/dashboard_snapshot.py) đọc nhật ký M17, W1 của cảm biến 1001 từ SQLite chỉ đọc, trạng thái M07 và biên nhận M08. Trang tự cập nhật mỗi 3 giây. |
-| [Chi tiết M11](http://127.0.0.1:28888/details) | Bản đã xác minh gần nhất, gồm số đo, dự báo và kết quả đối chiếu. [API cho cảm biến 1001](http://127.0.0.1:28888/api/status?sensor=1001&forecast_sensor=1001). |
-
-Khi có lượt mới, hai trang có thể hiển thị hai mã luồng khác nhau. Kiểm tra [trạng thái](http://127.0.0.1:28888/api/runtime) trước khi so sánh. Nút **Xem lại 180 phút** chỉ chạy lại biểu đồ trong trình duyệt.
-
 <a id="kafka-tests"></a>
-## 6. Mốc nghiệm thu sau khi gỡ P0
+
+## Kiểm tra sau khi gỡ P0
 
 Ngày 24/12/2026, V2 khởi động nguội từ ổ D, phục hồi `e2e1080` và công bố `sim_e2e4355_053cdc51`. V1 vẫn tắt. [Hướng dẫn kiểm tra](V2_CA_NHAN.md) ghi lệnh và vị trí bằng chứng cục bộ.
 
@@ -86,8 +66,3 @@ Ngày 24/12/2026, V2 khởi động nguội từ ổ D, phục hồi `e2e1080` v
 | Giám sát | 117 mẫu M17, 15 mẫu trong lúc Batch chạy, lag cuối bằng 0 trên 24 vị trí |
 | Thời gian | Toàn lượt 619,921 giây, trong đó M17 theo dõi 582,204 giây. API M11 p95 khoảng 31 ms. [So sánh 5 lượt](benchmarks/README.md). |
 | Giới hạn | 3 lần `/data` trả 503 ở đầu lượt rồi tự phục hồi. Chưa xác nhận nguồn trực tiếp 60 giây, độ bền 24/7 hay tích hợp với consumer ngoài. |
-
-## 7. Tra cứu thiết kế cũ
-
-- [Phân rã V1](PHAN_RA_KIEN_TRUC_GO_MO_V1.md) và [sơ đồ V1](pipeline-go-mo-lambda.html) giữ chi tiết 7 nhóm, 21 vị trí Kafka và các bước vận hành dự phòng.
-- [Sơ đồ thiết kế V2 ban đầu](pipeline-go-mo-lambda-2-plan.html) giữ các nhánh dự kiến như hiệu chỉnh, DLQ và khôi phục. [Kế hoạch chuyển đổi](KE_HOACH_CHUYEN_DOI_GO_MO_LAMBDA_2.md) ghi lại các giai đoạn thử và điều kiện chuyển hệ thống thật.
